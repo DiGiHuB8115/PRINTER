@@ -997,7 +997,7 @@
         </div>
 
         <div class="controls-row">
-          <label class="toggle-chip" title="On: Fills each grid cell completely | Off: Fits the full photo inside each grid cell (e.g. A5 for 2, A6 for 4) keeping exact photo proportions without cropping">
+          <label class="toggle-chip" title="On: Fills each grid cell completely | Off: Fits the full photo inside each grid cell (e.g. A5 for 2, A6 for 4, 6-grid for 5) keeping exact photo proportions without cropping">
             <input type="checkbox" id="fitToSheet" checked onchange="renderSheet()">
             📐 Fit to Paper (പേപ്പറിൽ ഫിറ്റ് ആക്കുക)
           </label>
@@ -1122,7 +1122,7 @@
   let isAnimating = false;
   let editingPaperIdx = null;
   let pendingDeleteIdx = null;
-  let pendingDeleteType = null; // 'paper' or 'photoSlice'
+  let pendingDeleteType = null;
   let pendingPhotoSlice = null;
 
   function showToast(msg, isError = false) {
@@ -1553,7 +1553,7 @@
     img.src = tempCanvas.toDataURL('image/png');
   }
 
-  // Fit-to-Paper/Slot ON: Fills the entire cell (Cover)
+  // Fit-to-Paper ON: Fills the entire cell completely (Cover)
   function drawSmartPhoto(ctx, img, x, y, w, h, cutLines) {
     if (!img) return;
     ctx.save();
@@ -1614,8 +1614,8 @@
     }
   }
 
-  // Fit-to-Paper OFF (Photo-Fit / Contain): Fits the full photo inside the slot (e.g. A4, A5, A6)
-  // keeping 100% of the photo's original aspect ratio & edges without any cropping!
+  // Fit-to-Paper OFF (Photo-Fit): Fits the full photo inside the proportional grid cell
+  // (e.g., A5 for 2, A6 for 3/4, 6-grid for 5/6) keeping 100% of the photo's original proportions without cropping!
   function drawExactProportionalPhoto(ctx, img, x, y, maxW, maxH, cutLines) {
     if (!img) return;
     ctx.save();
@@ -1625,7 +1625,7 @@
     const imgIsPortrait = img.height > img.width * 1.05;
     const imgIsLandscape = img.width > img.height * 1.05;
 
-    // Auto-orient photo to match slot orientation cleanly (e.g. landscape photo in A5 landscape slot)
+    // Auto-orient photo to match the grid cell orientation cleanly (e.g., landscape photo inside A5 landscape half)
     const shouldRotate = (slotIsLandscape && imgIsPortrait) || (slotIsPortrait && imgIsLandscape);
 
     const effImgW = shouldRotate ? img.height : img.width;
@@ -1699,7 +1699,7 @@
     const edge = 14;
     const gap = 12;
 
-    // Helper: Draws either Fill-to-Slot (fitToSheet=true) or Photo-Fit/Contain-in-Slot (fitToSheet=false)
+    // Fit to Paper ON -> Fill entire grid cell | Fit to Paper OFF -> Photo-Fit inside grid cell (preserving photo proportions)
     const renderSlot = (img, sx, sy, sw, sh) => {
       if (fitToSheet) {
         drawSmartPhoto(ctx, img, sx, sy, sw, sh, cutLines);
@@ -1725,10 +1725,12 @@
 
       const slotsToFill = pageImages.length === 1 ? totalSlots : Math.min(totalSlots, pageImages.length);
 
-      // Proportional Sheet Sub-Division:
-      // 2 photos -> 2 A5-equivalent halves
-      // 3 or 4 photos -> 4 A6-equivalent quarters (2x2)
-      // 5 to 8 photos -> 8 eighths (2x4 or 4x2)
+      // Proportional Sheet Grid Sub-Division for ANY Paper Size:
+      // 1 -> 1 full sheet
+      // 2 -> 2 equal halves (e.g. A5 on A4)
+      // 3 or 4 -> 4 equal quarters (2x2, e.g. A6 on A4, leaving 4th empty if 3)
+      // 5 or 6 -> 6 equal cells (2x3 or 3x2, leaving 6th empty if 5)
+      // 7 or 8 -> 8 equal cells (2x4 or 4x2)
       let bestCols = 1;
       let bestRows = totalSlots;
 
@@ -1741,7 +1743,10 @@
       } else if (totalSlots === 3 || totalSlots === 4) {
         bestCols = 2;
         bestRows = 2;
-      } else if (totalSlots >= 5 && totalSlots <= 8) {
+      } else if (totalSlots === 5 || totalSlots === 6) {
+        bestCols = canvas.width > canvas.height ? 3 : 2;
+        bestRows = canvas.width > canvas.height ? 2 : 3;
+      } else if (totalSlots === 7 || totalSlots === 8) {
         bestCols = canvas.width > canvas.height ? 4 : 2;
         bestRows = canvas.width > canvas.height ? 2 : 4;
       } else {
