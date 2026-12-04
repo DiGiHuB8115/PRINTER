@@ -1,2238 +1,1876 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>DiGi Note</title>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <style>
-        :root {
-            --bg-gradient: linear-gradient(135deg, #05080f 0%, #091326 50%, #06181c 100%);
-            --glass-bg: rgba(15, 23, 42, 0.85);
-            --glass-border: rgba(255, 255, 255, 0.16);
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --brand-green: #10b981;
-            --brand-blue: #0ea5e9;
-            --input-bg: rgba(0, 0, 0, 0.52);
-        }
-
-        body.light-theme {
-            --bg-gradient: linear-gradient(135deg, #e0f2fe 0%, #dcfce7 50%, #f0f9ff 100%);
-            --glass-bg: rgba(255, 255, 255, 0.9);
-            --glass-border: rgba(15, 23, 42, 0.14);
-            --text-main: #0f172a;
-            --text-muted: #475569;
-            --input-bg: rgba(255, 255, 255, 0.96);
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Poppins', 'Noto Sans Malayalam', sans-serif;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        body {
-            background: transparent;
-            color: var(--text-main);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            padding: 6px;
-            overflow: hidden;
-        }
-
-        /* Fixed Notepad Dimensions: Wider on Mobile (up to 420px), Fixed Cap on Desktop */
-        .stage-container {
-            width: 96vw;
-            max-width: 420px;
-            margin: 0 auto;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .carousel-viewport {
-            width: 100%;
-            display: flex;
-            overflow-x: auto;
-            scroll-snap-type: x mandatory;
-            scroll-behavior: smooth;
-            gap: 12px;
-            padding: 18px 2px 10px 2px;
-            scrollbar-width: none;
-        }
-
-        .carousel-viewport::-webkit-scrollbar {
-            display: none;
-        }
-
-        .carousel-slide {
-            flex: 0 0 100%;
-            width: 100%;
-            scroll-snap-align: center;
-            display: flex;
-            justify-content: center;
-        }
-
-        .note-card {
-            width: 100%;
-            height: 415px;
-            border: 1px solid rgba(255, 255, 255, 0.28);
-            border-radius: 10px 10px 28px 10px;
-            padding: 26px 18px 54px 18px;
-            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            position: relative;
-        }
-
-        /* Ambulance Blinking Emergency Effect */
-        @keyframes ambulanceSirenPulse {
-            0% {
-                background-color: #dc2626;
-                box-shadow: 0 0 14px rgba(239, 68, 68, 0.9), inset 0 0 6px rgba(255, 255, 255, 0.4);
-            }
-            50% {
-                background-color: #1e293b;
-                box-shadow: 0 0 4px rgba(255, 255, 255, 0.15);
-            }
-            100% {
-                background-color: #2563eb;
-                box-shadow: 0 0 14px rgba(59, 130, 246, 0.9), inset 0 0 6px rgba(255, 255, 255, 0.4);
-            }
-        }
-
-        @keyframes emergencyCardBorderBlink {
-            0% {
-                border: 2.5px solid #ef4444;
-                box-shadow: 0 0 22px rgba(239, 68, 68, 0.75), 0 14px 32px rgba(0, 0, 0, 0.45);
-            }
-            50% {
-                border: 2.5px solid rgba(255, 255, 255, 0.4);
-                box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
-            }
-            100% {
-                border: 2.5px solid #3b82f6;
-                box-shadow: 0 0 22px rgba(59, 130, 246, 0.75), 0 14px 32px rgba(0, 0, 0, 0.45);
-            }
-        }
-
-        .note-card.is-emergency-card {
-            animation: emergencyCardBorderBlink 0.9s infinite alternate;
-        }
-
-        .note-card::after {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            right: 0;
-            width: 24px;
-            height: 24px;
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.28) 45%, rgba(0, 0, 0, 0.32) 55%);
-            border-top-left-radius: 8px;
-            pointer-events: none;
-        }
-
-        /* Emergency Priority Badge with Ambulance Siren Blink */
-        .emergency-ribbon {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: #dc2626;
-            color: #ffffff;
-            font-size: 0.72rem;
-            font-weight: 800;
-            letter-spacing: 0.5px;
-            padding: 3px 11px;
-            border-radius: 999px;
-            margin-bottom: 8px;
-            width: fit-content;
-            animation: ambulanceSirenPulse 0.85s infinite alternate;
-        }
-
-        .emergency-ribbon::before {
-            content: '';
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: #ffffff;
-            display: inline-block;
-        }
-
-        /* Interactive Thumbtack Pin ("മൊട്ട്") */
-        .pin-trigger {
-            position: absolute;
-            top: -14px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            border: none;
-            background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 55%, #7f1d1d 100%);
-            box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55), inset 0 2px 2px rgba(255, 255, 255, 0.65);
-            cursor: pointer;
-            z-index: 25;
-            transition: transform 0.2s ease;
-        }
-
-        .pin-trigger:hover, .pin-trigger:active {
-            transform: translateX(-50%) scale(1.15);
-        }
-
-        /* Action Dock Opened by Tapping the Pin */
-        .pin-menu {
-            display: none;
-            position: absolute;
-            top: 22px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(11, 17, 32, 0.97);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            border-radius: 16px;
-            padding: 10px;
-            box-shadow: 0 18px 38px rgba(0, 0, 0, 0.85);
-            z-index: 50;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            width: 232px;
-        }
-
-        .pin-menu.open {
-            display: grid;
-            animation: popMenu 0.16s ease-out;
-        }
-
-        @keyframes popMenu {
-            from { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(0.94); }
-            to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
-        }
-
-        .pin-icon-btn {
-            width: 100%;
-            height: 48px;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            border-radius: 12px;
-            background: rgba(255, 255, 255, 0.08);
-            color: #f8fafc;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: transform 0.15s ease, background 0.15s ease;
-        }
-
-        .pin-icon-btn:hover, .pin-icon-btn:active {
-            transform: scale(1.06);
-            background: rgba(255, 255, 255, 0.18);
-        }
-
-        .pin-icon-btn.wa-btn {
-            background: rgba(16, 185, 129, 0.22);
-            border-color: rgba(16, 185, 129, 0.5);
-            color: #34d399;
-        }
-
-        .pin-icon-btn.bell-btn {
-            background: rgba(245, 158, 11, 0.22);
-            border-color: rgba(245, 158, 11, 0.5);
-            color: #fbbf24;
-        }
-
-        .pin-icon-btn.png-btn {
-            background: rgba(14, 165, 233, 0.22);
-            border-color: rgba(14, 165, 233, 0.5);
-            color: #38bdf8;
-        }
-
-        .pin-icon-btn.del-btn {
-            background: rgba(239, 68, 68, 0.22);
-            border-color: rgba(239, 68, 68, 0.5);
-            color: #f87171;
-        }
-
-        .pin-icon-btn.emerg-active {
-            background: rgba(220, 38, 38, 0.35);
-            border-color: #ef4444;
-            color: #fca5a5;
-            animation: ambulanceSirenPulse 0.85s infinite alternate;
-        }
-
-        /* Clean Legible Typography */
-        .note-scroll-area {
-            overflow-y: auto;
-            flex-grow: 1;
-            padding-right: 2px;
-        }
-
-        .note-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 8px;
-            margin-bottom: 10px;
-            padding-bottom: 8px;
-            border-bottom: 1px dashed currentColor;
-        }
-
-        .note-title {
-            font-size: 1.15rem;
-            font-weight: 800;
-            word-break: break-word;
-            line-height: 1.28;
-        }
-
-        .note-date {
-            font-size: 0.8rem;
-            font-weight: 700;
-            padding: 3px 8px;
-            border-radius: 7px;
-            background: rgba(0, 0, 0, 0.14);
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-
-        .note-body {
-            font-size: 1rem;
-            font-weight: 600;
-            line-height: 1.55;
-            white-space: pre-wrap;
-            word-break: break-word;
-        }
-
-        .note-footer-meta {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            margin-top: 8px;
-            padding-right: 46px;
-        }
-
-        .reminder-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            font-size: 0.76rem;
-            font-weight: 700;
-            padding: 3px 8px;
-            border-radius: 6px;
-            background: rgba(0, 0, 0, 0.14);
-        }
-
-        /* Plus (+) Button Embedded Inside the Paper Card */
-        .card-plus-btn {
-            position: absolute;
-            bottom: 12px;
-            right: 28px;
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            border: none;
-            background: linear-gradient(135deg, var(--brand-green), var(--brand-blue));
-            color: #ffffff;
-            font-size: 1.5rem;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
-            z-index: 15;
-            transition: transform 0.2s ease;
-        }
-
-        .card-plus-btn:hover, .card-plus-btn:active {
-            transform: scale(1.1);
-        }
-
-        /* Swipe Dots Indicator */
-        .carousel-dots {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 5px;
-            margin-top: 4px;
-            flex-wrap: wrap;
-        }
-
-        .dot-ind {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: rgba(148, 163, 184, 0.45);
-            transition: all 0.2s ease;
-            cursor: pointer;
-        }
-
-        .dot-ind.active {
-            width: 16px;
-            border-radius: 999px;
-            background: linear-gradient(90deg, var(--brand-green), var(--brand-blue));
-        }
-
-        /* Full Workspace Modal (Opened Only When + or Edit is Tapped) */
-        .modal-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.86);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            display: none;
-            justify-content: center;
-            align-items: flex-start;
-            z-index: 1000;
-            padding: 10px;
-            overflow-y: auto;
-        }
-
-        .modal-content {
-            background: #0b1120;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 20px;
-            padding: 16px;
-            max-width: 500px;
-            width: 100%;
-            box-shadow: 0 25px 55px rgba(0, 0, 0, 0.9);
-            color: #f8fafc;
-            margin: auto;
-        }
-
-        body.light-theme .modal-content {
-            background: #ffffff;
-            color: #0f172a;
-            border-color: rgba(0, 0, 0, 0.15);
-        }
-
-        /* Brand & Tools Header Inside Full Modal */
-        .modal-brand-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid var(--glass-border);
-            border-radius: 14px;
-            padding: 8px 10px;
-            margin-bottom: 12px;
-            gap: 8px;
-        }
-
-        .brand-section {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-width: 0;
-        }
-
-        .brand-logo-wrap {
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #fde047, #f59e0b, var(--brand-green));
-            padding: 2px;
-            cursor: pointer;
-            flex-shrink: 0;
-        }
-
-        .brand-logo-inner {
-            width: 100%;
-            height: 100%;
-            border-radius: 50%;
-            background: #0b1120;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-            font-weight: 800;
-            font-size: 0.85rem;
-            color: #fde047;
-        }
-
-        .brand-logo-inner img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        .brand-title h2 {
-            font-size: 1.08rem;
-            font-weight: 800;
-            background: linear-gradient(95deg, #fef08a 0%, #f59e0b 45%, #fde047 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            line-height: 1.15;
-        }
-
-        .live-subline {
-            font-size: 0.72rem;
-            font-weight: 600;
-            color: var(--text-muted);
-            margin-top: 2px;
-        }
-
-        .modal-top-tools {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-shrink: 0;
-        }
-
-        .icon-top-btn {
-            width: 34px;
-            height: 34px;
-            border-radius: 9px;
-            background: var(--input-bg);
-            border: 1px solid var(--glass-border);
-            color: var(--text-main);
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 1.05rem;
-            font-weight: 700;
-            margin-bottom: 10px;
-        }
-
-        .form-row {
-            display: grid;
-            grid-template-columns: 1fr 150px;
-            gap: 8px;
-            margin-bottom: 10px;
-        }
-
-        @media (max-width: 480px) {
-            .form-row {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .form-group {
-            margin-bottom: 10px;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 4px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: var(--text-muted);
-        }
-
-        input[type="text"], input[type="tel"], input[type="password"], input[type="date"], input[type="datetime-local"], textarea {
-            width: 100%;
-            padding: 10px 12px;
-            background: var(--input-bg);
-            border: 1px solid var(--glass-border);
-            border-radius: 10px;
-            color: var(--text-main);
-            font-size: 0.96rem;
-            font-weight: 600;
-        }
-
-        .uppercase-input {
-            text-transform: uppercase;
-        }
-
-        input[type="date"]::-webkit-calendar-picker-indicator,
-        input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-            filter: invert(0.85);
-            cursor: pointer;
-        }
-
-        body.light-theme input[type="date"]::-webkit-calendar-picker-indicator,
-        body.light-theme input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-            filter: none;
-        }
-
-        input:focus, textarea:focus {
-            outline: none;
-            border-color: var(--brand-blue);
-            box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.25);
-        }
-
-        textarea {
-            resize: vertical;
-            min-height: 110px;
-            line-height: 1.55;
-            font-size: 1rem;
-            font-weight: 600;
-        }
-
-        .priority-reminder-box {
-            background: rgba(239, 68, 68, 0.08);
-            border: 1px solid rgba(239, 68, 68, 0.28);
-            border-radius: 12px;
-            padding: 10px;
-            margin-bottom: 10px;
-        }
-
-        .emergency-toggle-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            margin-bottom: 8px;
-        }
-
-        .emergency-label {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.88rem;
-            font-weight: 700;
-            color: #fca5a5;
-            cursor: pointer;
-            margin: 0;
-        }
-
-        body.light-theme .emergency-label {
-            color: #dc2626;
-        }
-
-        .emergency-label input[type="checkbox"] {
-            width: 18px;
-            height: 18px;
-            accent-color: #ef4444;
-            cursor: pointer;
-        }
-
-        .color-control-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            position: relative;
-            margin-bottom: 10px;
-        }
-
-        .btn-color-trigger {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 14px;
-            background: var(--input-bg);
-            border: 1px solid var(--glass-border);
-            border-radius: 10px;
-            color: var(--text-main);
-            font-size: 0.88rem;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .current-color-dot {
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            border: 2px solid #ffffff;
-        }
-
-        .color-popover {
-            display: none;
-            position: absolute;
-            bottom: 46px;
-            left: 0;
-            width: 280px;
-            max-width: 86vw;
-            background: #111827;
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            border-radius: 14px;
-            padding: 12px;
-            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.88);
-            z-index: 1200;
-        }
-
-        body.light-theme .color-popover {
-            background: #ffffff;
-            border-color: rgba(0, 0, 0, 0.18);
-        }
-
-        .color-popover.open {
-            display: block;
-        }
-
-        .swatch-grid {
-            display: grid;
-            grid-template-columns: repeat(6, 1fr);
-            gap: 6px;
-            margin-bottom: 10px;
-        }
-
-        .swatch-btn {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            border: 2px solid rgba(255, 255, 255, 0.35);
-            cursor: pointer;
-        }
-
-        .swatch-btn.active {
-            transform: scale(1.14);
-            border-color: #ffffff;
-            box-shadow: 0 0 0 2px var(--brand-blue);
-        }
-
-        .universal-color-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding-top: 8px;
-            border-top: 1px solid var(--glass-border);
-            font-size: 0.85rem;
-        }
-
-        input[type="color"] {
-            width: 48px;
-            height: 28px;
-            border: none;
-            background: transparent;
-            cursor: pointer;
-        }
-
-        .wa-contact-box {
-            background: rgba(16, 185, 129, 0.08);
-            border: 1px solid rgba(16, 185, 129, 0.25);
-            border-radius: 12px;
-            padding: 10px;
-            margin-bottom: 10px;
-        }
-
-        .wa-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            margin-bottom: 6px;
-        }
-
-        @media (max-width: 480px) {
-            .wa-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .phone-prefix-wrap {
-            display: flex;
-            align-items: center;
-            background: var(--input-bg);
-            border: 1px solid var(--glass-border);
-            border-radius: 10px;
-            overflow: hidden;
-        }
-
-        .phone-plus-badge {
-            padding: 10px 8px 10px 12px;
-            font-weight: 800;
-            font-size: 1rem;
-            color: var(--brand-green);
-            user-select: none;
-        }
-
-        .phone-prefix-wrap input {
-            border: none !important;
-            box-shadow: none !important;
-            background: transparent !important;
-            padding-left: 2px;
-        }
-
-        .wa-default-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 6px;
-            font-size: 0.78rem;
-            color: var(--text-muted);
-        }
-
-        .wa-checkbox-label {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            cursor: pointer;
-            margin: 0;
-            color: var(--text-main);
-            font-weight: 600;
-        }
-
-        .modal-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            margin-top: 10px;
-        }
-
-        .btn {
-            padding: 10px 20px;
-            border-radius: 10px;
-            border: none;
-            cursor: pointer;
-            font-weight: 700;
-            font-size: 0.92rem;
-        }
-
-        .btn-save {
-            background: linear-gradient(135deg, var(--brand-green), var(--brand-blue));
-            color: #ffffff;
-        }
-
-        .btn-cancel {
-            background: rgba(148, 163, 184, 0.2);
-            color: var(--text-main);
-            border: 1px solid var(--glass-border);
-        }
-
-        /* Yellow Sticky-Note Popup Queue Container */
-        #notification-queue-container {
-            position: fixed;
-            top: 10px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 94%;
-            max-width: 400px;
-            z-index: 10005;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            pointer-events: none;
-        }
-
-        .sticky-reminder-alert {
-            position: relative;
-            width: 100%;
-            background: linear-gradient(135deg, #fef08a 0%, #fde047 100%);
-            color: #0f172a;
-            border: 2px solid #eab308;
-            border-radius: 8px 8px 24px 8px;
-            padding: 16px;
-            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.85);
-            pointer-events: auto;
-            opacity: 0;
-            transform: translateY(-20px);
-            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-
-        .sticky-reminder-alert.show {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        .sticky-reminder-alert.is-emergency-alert {
-            animation: emergencyCardBorderBlink 0.85s infinite alternate;
-        }
-
-        .alert-pin {
-            position: absolute;
-            top: -10px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 60%, #7f1d1d 100%);
-            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
-        }
-
-        .alert-top-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 0.74rem;
-            font-weight: 800;
-            text-transform: uppercase;
-            color: #854d0e;
-            margin-bottom: 4px;
-        }
-
-        .sticky-reminder-alert.is-emergency-alert .alert-top-row span:first-child {
-            color: #ffffff;
-            padding: 2px 8px;
-            border-radius: 999px;
-            animation: ambulanceSirenPulse 0.85s infinite alternate;
-        }
-
-        .alert-title {
-            font-size: 1.08rem;
-            font-weight: 800;
-            margin-bottom: 4px;
-            color: #0f172a;
-        }
-
-        .alert-body {
-            font-size: 0.94rem;
-            font-weight: 600;
-            line-height: 1.45;
-            margin-bottom: 10px;
-            white-space: pre-wrap;
-        }
-
-        .alert-actions-row {
-            display: flex;
-            gap: 8px;
-        }
-
-        .alert-btn {
-            flex-grow: 1;
-            padding: 10px;
-            border: none;
-            border-radius: 8px;
-            font-size: 0.9rem;
-            font-weight: 800;
-            cursor: pointer;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-        }
-
-        .alert-dismiss-btn {
-            background: #0f172a;
-            color: #fef08a;
-        }
-
-        .alert-emergency-off-btn {
-            background: #dc2626;
-            color: #ffffff;
-            animation: ambulanceSirenPulse 0.85s infinite alternate;
-        }
-
-        /* Dialogs */
-        .dialog-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.85);
-            backdrop-filter: blur(8px);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 10001;
-            padding: 14px;
-        }
-
-        .dialog-box {
-            background: #0f172a;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            padding: 20px;
-            border-radius: 16px;
-            text-align: center;
-            max-width: 360px;
-            width: 100%;
-            color: #f8fafc;
-            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.85);
-        }
-
-        body.light-theme .dialog-box {
-            background: #ffffff;
-            color: #0f172a;
-        }
-
-        .dialog-box h3 {
-            margin-bottom: 6px;
-            font-size: 1.1rem;
-        }
-
-        .dialog-box p {
-            font-size: 0.86rem;
-            color: var(--text-muted);
-            margin-bottom: 14px;
-        }
-
-        .dialog-btns {
-            display: flex;
-            justify-content: center;
-            gap: 10px;
-            margin-top: 12px;
-        }
-
-        .btn-yes {
-            background: linear-gradient(135deg, var(--brand-green), var(--brand-blue));
-            color: #fff;
-            padding: 9px 20px;
-            border: none;
-            border-radius: 9px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .btn-danger {
-            background: #ef4444;
-            color: #fff;
-            padding: 9px 20px;
-            border: none;
-            border-radius: 9px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .btn-no {
-            background: rgba(148, 163, 184, 0.25);
-            color: inherit;
-            padding: 9px 20px;
-            border: 1px solid var(--glass-border);
-            border-radius: 9px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        #toast {
-            position: fixed;
-            bottom: 18px;
-            left: 50%;
-            transform: translateX(-50%) translateY(15px);
-            background: linear-gradient(135deg, var(--brand-green), var(--brand-blue));
-            color: #ffffff;
-            padding: 9px 18px;
-            border-radius: 10px;
-            font-size: 0.85rem;
-            font-weight: 700;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-            opacity: 0;
-            pointer-events: none;
-            transition: all 0.25s ease;
-            z-index: 10002;
-            white-space: nowrap;
-        }
-
-        #toast.show {
-            opacity: 1;
-            transform: translateX(-50%) translateY(0);
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <title>DiGi HUB Pro - Studio & Print Workstation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-color: #0b1120;
+      --glass-bg: rgba(30, 41, 59, 0.65);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --digi-green: #10b981;
+      --hub-blue: #3b82f6;
+      --gold-color: #fbbf24;
+      --card-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+      --input-bg: rgba(15, 23, 42, 0.75);
+    }
+
+    [data-theme="light"] {
+      --bg-color: #f1f5f9;
+      --glass-bg: rgba(255, 255, 255, 0.85);
+      --glass-border: rgba(15, 23, 42, 0.12);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --card-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --input-bg: rgba(241, 245, 249, 0.9);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.12), transparent 35%),
+        radial-gradient(circle at 85% 85%, rgba(59, 130, 246, 0.15), transparent 40%);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 16px;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Header Bar */
+    header {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 8px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--card-shadow);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      user-select: none;
+    }
+
+    .logo-badge {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--digi-green), var(--hub-blue));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #fff;
+      font-size: 18px;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      overflow: hidden;
+      position: relative;
+      flex-shrink: 0;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .logo-badge:hover {
+      transform: scale(1.06);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5);
+    }
+
+    .logo-badge img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .brand-title {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .brand-title .digi { color: var(--digi-green); }
+    .brand-title .hub { color: var(--hub-blue); }
+    
+    .brand-title .pro {
+      font-size: 12px;
+      font-weight: 800;
+      color: #fbbf24;
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 55%, #b45309 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.75));
+      letter-spacing: 0.6px;
+      margin-left: 2px;
+      margin-top: 1px;
+    }
+
+    .header-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 4px;
+      margin-left: auto;
+    }
+
+    .clock-box {
+      text-align: right;
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.25;
+      color: var(--text-main);
+    }
+
+    .clock-box span {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .theme-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: var(--input-bg);
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      transition: transform 0.2s;
+    }
+
+    .theme-btn:active { transform: scale(0.9); }
+
+    /* Main Grid */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (min-width: 900px) {
+      .workspace-grid {
+        grid-template-columns: 440px 1fr;
+      }
+      .controls-panel {
+        grid-column: 1;
+        grid-row: 1;
+      }
+      .preview-panel {
+        grid-column: 2;
+        grid-row: 1;
+        position: sticky;
+        top: 16px;
+      }
+    }
+
+    @media (max-width: 899px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: var(--card-shadow);
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Single Expandable Glass Selector */
+    .paper-selector-wrapper {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .paper-card {
+      padding: 16px 20px;
+      border-radius: 16px;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, box-shadow 0.35s ease;
+      user-select: none;
+      position: relative;
+      backdrop-filter: blur(16px) saturate(160%);
+      -webkit-backdrop-filter: blur(16px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+      overflow: hidden;
+    }
+
+    .paper-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.6s ease;
+      pointer-events: none;
+    }
+
+    .paper-card:hover::before {
+      left: 140%;
+    }
+
+    .paper-card.active-top {
+      border-color: rgba(255, 255, 255, 0.55);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38), inset 0 1px 2px rgba(255, 255, 255, 0.5);
+      z-index: 20;
+    }
+
+    .paper-dropdown-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transform: translateY(-10px);
+      transition: max-height 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .paper-dropdown-list.open {
+      max-height: 500px;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .paper-card.gliding-up {
+      z-index: 50;
+      box-shadow: 0 22px 45px rgba(0, 0, 0, 0.55), 0 0 20px rgba(16, 185, 129, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.65);
+      border-color: #fff;
+    }
+
+    .paper-info h4 {
+      font-size: 17px;
+      font-weight: 700;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.35);
+    }
+
+    .paper-info p {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-top: 2px;
+    }
+
+    .chevron-icon {
+      font-size: 16px;
+      font-weight: 700;
+      transition: transform 0.35s ease;
+    }
+
+    .chevron-icon.rotated {
+      transform: rotate(180deg);
+    }
+
+    /* Frameless Large Graphical Icons */
+    .icon-dock {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      margin-top: 20px;
+      padding: 8px 4px 0;
+    }
+
+    .graphic-trigger {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 4px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      user-select: none;
+    }
+
+    .graphic-trigger:hover {
+      transform: translateY(-5px) scale(1.08);
+    }
+
+    .graphic-trigger.trigger-print:hover {
+      transform: none;
+    }
+
+    .graphic-trigger:active {
+      transform: scale(0.94);
+    }
+
+    .graphic-trigger svg {
+      width: 64px;
+      height: 64px;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,0.4));
+    }
+
+    .graphic-trigger span {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: 0.3px;
+    }
+
+    /* Interactive Icon Animations */
+    .folder-flap {
+      transform-origin: bottom center;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .folder-paper {
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .trigger-folder:hover .folder-flap,
+    .trigger-folder:active .folder-flap {
+      transform: skewX(-12deg) scaleY(0.78);
+    }
+    .trigger-folder:hover .folder-paper,
+    .trigger-folder:active .folder-paper {
+      transform: translateY(-5px);
+    }
+
+    .camera-flash {
+      opacity: 0;
+      transform-origin: 49px 24px;
+      transform: scale(0.2);
+      transition: opacity 0.15s ease, transform 0.25s ease;
+    }
+    .trigger-camera:hover .camera-flash,
+    .trigger-camera:active .camera-flash {
+      animation: cameraFlashPop 0.55s ease-out;
+    }
+    @keyframes cameraFlashPop {
+      0% { opacity: 0; transform: scale(0.2); }
+      30% { opacity: 1; transform: scale(1.6); }
+      100% { opacity: 0; transform: scale(2.1); }
+    }
+
+    .bin-lid {
+      transform-origin: 16px 18px;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .trigger-clear:hover .bin-lid,
+    .trigger-clear:active .bin-lid {
+      transform: translateY(-5px) rotate(-22deg);
+    }
+
+    .printer-top-paper {
+      transition: transform 0.7s ease-in-out;
+    }
+    .printer-paper {
+      transition: transform 0.7s ease-in-out;
+    }
+    .trigger-print:hover .printer-top-paper,
+    .trigger-print:active .printer-top-paper {
+      animation: feedPaperIn 1.4s infinite ease-in-out;
+    }
+    .trigger-print:hover .printer-paper,
+    .trigger-print:active .printer-paper {
+      animation: ejectPaperOut 1.4s infinite ease-in-out;
+    }
+    @keyframes feedPaperIn {
+      0% { transform: translateY(0px); opacity: 1; }
+      70% { transform: translateY(14px); opacity: 1; }
+      71% { transform: translateY(-4px); opacity: 0; }
+      100% { transform: translateY(0px); opacity: 1; }
+    }
+    @keyframes ejectPaperOut {
+      0% { transform: translateY(-12px); opacity: 0.3; }
+      20% { transform: translateY(-6px); opacity: 1; }
+      85% { transform: translateY(14px); opacity: 1; }
+      100% { transform: translateY(18px); opacity: 0; }
+    }
+
+    /* Preview Stage */
+    .preview-stage {
+      background: #0f172a;
+      border-radius: 20px;
+      padding: 20px;
+      min-height: 580px;
+      max-height: 78vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 24px;
+      position: relative;
+      overflow-y: auto;
+      border: 1px dashed rgba(255,255,255,0.2);
+    }
+
+    .sheet-page-wrap {
+      width: fit-content;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+    }
+
+    .page-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+      background: rgba(30, 41, 59, 0.85);
+      padding: 3px 12px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .sheet-trash-btn {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      z-index: 15;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #f87171;
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .sheet-trash-btn:hover {
+      background: #ef4444;
+      color: #ffffff;
+      transform: scale(1.12);
+    }
+
+    canvas.sheet-canvas {
+      max-width: 100%;
+      background: #ffffff;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.65);
+      border-radius: 4px;
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Controls & Options */
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .control-group label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    select, input[type="text"], input[type="number"], input[type="password"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: var(--input-bg);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 500;
+      outline: none;
+    }
+
+    .toggle-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--input-bg);
+      border: 1px solid var(--glass-border);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .export-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .export-pill {
+      flex: 1;
+      min-width: 135px;
+      padding: 15px 18px;
+      border-radius: 14px;
+      border: none;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      transition: transform 0.2s, opacity 0.2s;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.3);
+    }
+
+    .export-pill.green {
+      background: linear-gradient(135deg, #059669, #047857);
+      box-shadow: 0 6px 18px rgba(5, 150, 105, 0.3);
+    }
+    .export-pill:hover { opacity: 0.92; transform: translateY(-2px); }
+
+    /* Bottom Utility Section */
+    .bottom-utilities {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .bottom-utilities { grid-template-columns: 1fr; }
+    }
+
+    .printer-dropdown-wrapper {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .printer-card {
+      padding: 12px 16px;
+      border-radius: 14px;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 600;
+      user-select: none;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .printer-card.active-printer {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.42), rgba(5, 150, 105, 0.55));
+      border-color: rgba(52, 211, 153, 0.6);
+    }
+
+    .printer-card.option-printer {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), rgba(37, 99, 235, 0.38));
+    }
+
+    .printer-card.option-printer:hover {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.38), rgba(59, 130, 246, 0.45));
+      transform: translateX(4px);
+    }
+
+    .printer-dropdown-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transform: translateY(-6px);
+      transition: max-height 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .printer-dropdown-list.open {
+      max-height: 300px;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .inline-add {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: none;
+      background: var(--hub-blue);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .paper-manage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .paper-manage-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--input-bg);
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .paper-manage-row.editing {
+      border-color: var(--hub-blue);
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    .paper-manage-row input {
+      padding: 6px 8px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .paper-manage-row input:disabled {
+      opacity: 0.85;
+      border-color: transparent;
+      background: transparent;
+      cursor: default;
+    }
+
+    .edit-paper-btn {
+      background: rgba(59, 130, 246, 0.2);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      border-radius: 8px;
+      padding: 6px 9px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+
+    .edit-paper-btn:hover {
+      background: rgba(59, 130, 246, 0.35);
+    }
+
+    .edit-paper-btn.saving {
+      background: rgba(16, 185, 129, 0.25);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+
+    .del-paper-btn {
+      background: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 8px;
+      padding: 6px 9px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+
+    .del-paper-btn:hover {
+      background: rgba(239, 68, 68, 0.35);
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 10px 0 20px;
+    }
+
+    input[type="file"] { display: none; }
+
+    /* Camera & Dialog Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 16px;
+    }
+    .modal-card {
+      background: var(--bg-color);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 20px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+    }
+    video {
+      width: 100%;
+      border-radius: 12px;
+      background: #000;
+      margin: 12px 0;
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      #previewStage, #previewStage * { visibility: visible; }
+      #previewStage {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        max-height: none;
+        overflow: visible;
+        background: transparent;
+        border: none;
+        padding: 0;
+        gap: 0;
+      }
+      .page-tag { display: none !important; }
+      .sheet-trash-btn { display: none !important; }
+      .sheet-page-wrap {
+        page-break-after: always;
+        break-after: page;
+        margin: 0;
+        padding: 0;
+      }
+      .sheet-page-wrap:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      canvas.sheet-canvas {
+        width: 100%;
+        max-height: none;
+        height: auto;
+        box-shadow: none;
+        border-radius: 0;
+      }
+    }
+  </style>
 </head>
 <body>
 
-<!-- Compact Single-Card Carousel Stage (Transparent Background, No Top Bars) -->
-<div class="stage-container">
-    <div class="carousel-viewport" id="carousel-viewport" onscroll="updateActiveDot()"></div>
-    <div class="carousel-dots" id="carousel-dots"></div>
-</div>
-
-<input type="file" id="logo-file-input" accept="image/*" style="display:none;" onchange="handleLogoFile(event)">
-<input type="file" id="json-file-input" accept=".json,application/json" style="display:none;" onchange="importJSONFile(event)">
-
-<!-- Sticky Notification Queue Container -->
-<div id="notification-queue-container"></div>
-
-<!-- Full Workspace Modal (Shown Only When + on the Card or Edit is Clicked) -->
-<div class="modal-overlay" id="note-modal" onclick="handleOverlayClick(event)">
-    <div class="modal-content">
-        <input type="hidden" id="edit-id">
-
-        <!-- Brand, Clock, JSON Backup & Theme Bar Inside Modal -->
-        <div class="modal-brand-bar">
-            <div class="brand-section">
-                <div class="brand-logo-wrap" onclick="promptLogoChange()" title="Change Logo">
-                    <div class="brand-logo-inner" id="brand-logo-container">DiGi</div>
-                </div>
-                <div class="brand-title">
-                    <h2>DiGi Note</h2>
-                    <div class="live-subline" id="live-datetime-line">--/--/---- • --:--:--</div>
-                </div>
-            </div>
-            <div class="modal-top-tools">
-                <button type="button" class="icon-top-btn" onclick="openBackupModal()" title="JSON File Backup / Load" aria-label="JSON Backup">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="7 10 12 15 17 10"></polyline>
-                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                </button>
-                <button type="button" class="icon-top-btn" id="theme-toggle" aria-label="Theme Toggle" onclick="toggleTheme()">
-                    <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="5"></circle>
-                        <line x1="12" y1="1" x2="12" y2="3"></line>
-                        <line x1="12" y1="21" x2="12" y2="23"></line>
-                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                        <line x1="1" y1="12" x2="3" y2="12"></line>
-                        <line x1="21" y1="12" x2="23" y2="12"></line>
-                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-                    </svg>
-                </button>
-            </div>
+<div class="container">
+  <!-- Header -->
+  <header>
+    <div class="brand-group">
+      <div class="logo-badge" id="logoBadge" onclick="document.getElementById('logoInput').click()" title="Click to upload your Studio Logo">
+        <span id="logoText">DH</span>
+        <img id="logoImg" src="" alt="Logo" style="display:none;">
+      </div>
+      <input type="file" id="logoInput" accept="image/*" onchange="uploadLogo(this)">
+      <div>
+        <div class="brand-title" onclick="resetWorkspace()" title="Click to refresh workspace">
+          <span class="digi">DiGi</span><span class="hub">HUB</span>
+          <span class="pro">Pro</span>
         </div>
-
-        <div class="modal-header">
-            <span id="modal-title">New Note</span>
-        </div>
-        
-        <div class="form-row">
-            <div>
-                <label>Title</label>
-                <input type="text" id="note-title" class="uppercase-input" placeholder="ENTER TITLE..." oninput="this.value = this.value.toUpperCase()">
-            </div>
-            <div>
-                <label>Date</label>
-                <input type="date" id="note-date">
-            </div>
-        </div>
-        
-        <div class="form-group">
-            <label>Note Content</label>
-            <textarea id="note-text" class="uppercase-input" placeholder="WRITE YOUR NOTE HERE..." oninput="this.value = this.value.toUpperCase()"></textarea>
-        </div>
-
-        <!-- Emergency Priority + Reminder Date/Time -->
-        <div class="priority-reminder-box">
-            <div class="emergency-toggle-row">
-                <label class="emergency-label">
-                    <input type="checkbox" id="note-emergency">
-                    <span>EMERGENCY REMINDER (FRONT PRIORITY)</span>
-                </label>
-            </div>
-            <div>
-                <label>Reminder Date & Time (Optional)</label>
-                <input type="datetime-local" id="note-reminder-time">
-            </div>
-        </div>
-
-        <!-- Note Color Picker -->
-        <div class="color-control-row">
-            <button type="button" class="btn-color-trigger" onclick="toggleColorPopover(event)">
-                <span class="current-color-dot" id="current-color-dot" style="background: #fef08a;"></span>
-                <span>Note Color</span>
-            </button>
-
-            <div class="color-popover" id="color-popover" onclick="event.stopPropagation()">
-                <div class="swatch-grid" id="classic-swatches"></div>
-                <div class="universal-color-row">
-                    <span>All Colors</span>
-                    <input type="color" id="universal-color-input" value="#fef08a" oninput="selectCustomColor(this.value)">
-                </div>
-            </div>
-        </div>
-
-        <!-- WhatsApp Contact Box -->
-        <div class="wa-contact-box">
-            <div class="wa-grid">
-                <div>
-                    <label>WhatsApp Name</label>
-                    <input type="text" id="wa-name" class="uppercase-input" list="saved-wa-contacts" placeholder="CONTACT NAME..." oninput="this.value = this.value.toUpperCase(); onContactNameInput(this.value)">
-                    <datalist id="saved-wa-contacts"></datalist>
-                </div>
-                <div>
-                    <label>WhatsApp Number</label>
-                    <div class="phone-prefix-wrap">
-                        <span class="phone-plus-badge">+</span>
-                        <input type="tel" id="wa-number" placeholder="919876543210" oninput="cleanPhoneInput(this)">
-                    </div>
-                </div>
-            </div>
-            <div class="wa-default-row">
-                <label class="wa-checkbox-label">
-                    <input type="checkbox" id="wa-set-default">
-                    <span>Set as Default WhatsApp</span>
-                </label>
-                <span id="default-wa-display"></span>
-            </div>
-        </div>
-
-        <div class="modal-actions">
-            <button type="button" class="btn btn-cancel" onclick="closeModal()">Cancel</button>
-            <button type="button" class="btn btn-save" onclick="saveNote()">Save</button>
-        </div>
+      </div>
     </div>
-</div>
 
-<!-- Quick Reminder Dialog from Pin ("മൊട്ട്") -->
-<div class="dialog-overlay" id="reminder-modal">
-    <div class="dialog-box">
-        <h3>Reminder & Priority</h3>
-        <p>Set alert time or mark as Emergency Reminder</p>
-        <input type="hidden" id="reminder-note-id">
-        <div class="form-group" style="text-align:left;">
-            <label class="emergency-label" style="margin-bottom:8px;">
-                <input type="checkbox" id="quick-emergency-check">
-                <span>EMERGENCY REMINDER (FRONT PRIORITY)</span>
-            </label>
-            <input type="datetime-local" id="reminder-datetime-input">
-        </div>
-        <div class="dialog-btns">
-            <button type="button" class="btn-yes" onclick="saveReminder()">Save</button>
-            <button type="button" class="btn-danger" id="clear-reminder-btn" onclick="clearReminder()" style="display:none;">Clear</button>
-            <button type="button" class="btn-no" onclick="closeReminderModal()">Cancel</button>
-        </div>
+    <div class="header-right">
+      <button class="theme-btn" id="themeToggle" title="Switch Day/Night Mode">☀️</button>
+      <div class="clock-box" id="liveClock">
+        --:--:-- --
+        <span>--/--/----</span>
+      </div>
     </div>
-</div>
+  </header>
 
-<!-- JSON Backup / Restore Dialog -->
-<div class="dialog-overlay" id="backup-modal">
-    <div class="dialog-box">
-        <h3>JSON File Backup</h3>
-        <p>Download or load your notes JSON file</p>
-        <div class="dialog-btns" style="flex-direction:column;">
-            <button type="button" class="btn-yes" onclick="exportJSONFile()">Download JSON File</button>
-            <button type="button" class="btn-yes" style="background:linear-gradient(135deg, #f59e0b, #d97706);" onclick="document.getElementById('json-file-input').click()">Load JSON File</button>
-            <button type="button" class="btn-no" onclick="closeBackupModal()">Close</button>
+  <!-- Main Workspace -->
+  <div class="workspace-grid">
+    <!-- Left Column: Paper Size, Icons & Layout Controls -->
+    <div class="glass-panel controls-panel" style="display: flex; flex-direction: column; gap: 18px;">
+      <div>
+        <div class="section-label">
+          <span>Paper Size (Tap to Expand)</span>
         </div>
-    </div>
-</div>
 
-<!-- Logo Change Confirmation Dialog -->
-<div class="dialog-overlay" id="logo-confirm-modal">
-    <div class="dialog-box">
-        <h3>Change Logo?</h3>
-        <p>Do you want to change the DiGi Note round logo?</p>
-        <div class="dialog-btns">
-            <button type="button" class="btn-yes" onclick="openPasswordDialog()">Yes</button>
-            <button type="button" class="btn-no" onclick="closeLogoConfirm()">No</button>
+        <div class="paper-selector-wrapper" id="paperSelectorWrapper">
+          <div id="activePaperSlot"></div>
+          <div class="paper-dropdown-list" id="paperDropdownList"></div>
         </div>
-    </div>
-</div>
+      </div>
 
-<!-- Password Dialog -->
-<div class="dialog-overlay" id="password-modal">
-    <div class="dialog-box">
-        <h3>Enter Password</h3>
-        <p>Enter security password to upload logo</p>
-        <input type="password" id="logo-password-input" placeholder="Password" onkeydown="if(event.key==='Enter') verifyLogoPassword()">
-        <div class="dialog-btns">
-            <button type="button" class="btn-yes" onclick="verifyLogoPassword()">Unlock</button>
-            <button type="button" class="btn-no" onclick="closePasswordDialog()">Cancel</button>
+      <!-- Frameless Large Graphical Icons -->
+      <div class="icon-dock" style="margin-top: 4px;">
+        <!-- Folder Icon -->
+        <div class="graphic-trigger trigger-folder" onclick="document.getElementById('fileInput').click()" title="Open Image from Folder">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path d="M6 16C6 12.6863 8.68629 10 12 10H24L30 16H52C55.3137 16 58 18.6863 58 22V48C58 51.3137 55.3137 54 52 54H12C8.68629 54 6 51.3137 6 48V16Z" fill="#D97706"/>
+            <rect class="folder-paper" x="12" y="18" width="40" height="24" rx="3" fill="#FEF3C7"/>
+            <path class="folder-flap" d="M6 23H58V48C58 51.3137 55.3137 54 52 54H12C8.68629 54 6 51.3137 6 48V23Z" fill="#FBBF24"/>
+            <rect class="folder-flap" x="14" y="29" width="36" height="4" rx="2" fill="#FEF3C7" opacity="0.75"/>
+          </svg>
+          <span>Folder</span>
         </div>
-    </div>
-</div>
 
-<!-- Delete Confirmation Dialog -->
-<div class="dialog-overlay" id="delete-modal">
-    <div class="dialog-box">
-        <h3>Delete Note?</h3>
-        <p>This note will be permanently deleted.</p>
-        <div class="dialog-btns">
-            <button type="button" class="btn-danger" onclick="executeDelete()">Delete</button>
-            <button type="button" class="btn-no" onclick="closeDeleteModal()">Cancel</button>
+        <!-- Camera Icon -->
+        <div class="graphic-trigger trigger-camera" onclick="openCamera()" title="Capture via Camera">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="18" width="52" height="34" rx="8" fill="#334155"/>
+            <path d="M22 12H42L46 18H18L22 12Z" fill="#475569"/>
+            <circle cx="32" cy="35" r="12" fill="#0F172A" stroke="#38BDF8" stroke-width="3"/>
+            <circle cx="32" cy="35" r="6" fill="#0284C7"/>
+            <circle cx="35" cy="32" r="2" fill="#BAE6FD"/>
+            <circle cx="49" cy="24" r="2.5" fill="#EF4444"/>
+            <g class="camera-flash">
+              <circle cx="49" cy="24" r="12" fill="#FFFFFF" opacity="0.9"/>
+              <path d="M49 8V14M49 34V40M33 24H39M59 24H65M38 13L42 17M56 31L60 35M60 13L56 17M42 31L38 35" stroke="#FEF08A" stroke-width="2.5" stroke-linecap="round"/>
+            </g>
+          </svg>
+          <span>Camera</span>
         </div>
+
+        <!-- Dustbin (Clear) Icon -->
+        <div class="graphic-trigger trigger-clear" onclick="clearPhotos()" title="Clear Photos">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path d="M18 23H46L43 52C42.8 54.2 41 56 38.8 56H25.2C23.2 56 21.2 54.2 21 52L18 23Z" fill="#EF4444"/>
+            <g class="bin-lid">
+              <rect x="14" y="17" width="36" height="5" rx="2.5" fill="#DC2626"/>
+              <path d="M26 17V13C26 11.9 26.9 11 28 11H36C37.1 11 38 11.9 38 13V17" stroke="#B91C1C" stroke-width="3"/>
+            </g>
+            <line x1="27" y1="29" x2="28" y2="48" stroke="#FCA5A5" stroke-width="3" stroke-linecap="round"/>
+            <line x1="37" y1="29" x2="36" y2="48" stroke="#FCA5A5" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <span>Clear</span>
+        </div>
+
+        <!-- Color Printer Icon -->
+        <div class="graphic-trigger trigger-print" onclick="triggerPrint()" title="Print Now">
+          <svg viewBox="0 0 64 64" fill="none">
+            <defs>
+              <clipPath id="topTrayClip">
+                <rect x="14" y="2" width="36" height="20" />
+              </clipPath>
+              <clipPath id="bottomSlotClip">
+                <rect x="12" y="34" width="40" height="28" />
+              </clipPath>
+            </defs>
+            <path d="M16 14H48L50 22H14L16 14Z" fill="#1E293B"/>
+            <g clip-path="url(#topTrayClip)">
+              <rect class="printer-top-paper" x="19" y="5" width="26" height="18" rx="2" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5"/>
+            </g>
+            <rect x="6" y="20" width="52" height="23" rx="6" fill="#2563EB"/>
+            <rect x="6" y="20" width="52" height="8" rx="4" fill="#3B82F6"/>
+            <rect x="13" y="33" width="38" height="4" rx="2" fill="#0F172A"/>
+            <g clip-path="url(#bottomSlotClip)">
+              <g class="printer-paper">
+                <rect x="17" y="32" width="30" height="24" rx="2" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+                <line x1="21" y1="38" x2="43" y2="38" stroke="#10B981" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="21" y1="43" x2="37" y2="43" stroke="#3B82F6" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="21" y1="48" x2="40" y2="48" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+              </g>
+            </g>
+            <circle cx="50" cy="25" r="2.2" fill="#10B981"/>
+            <circle cx="44" cy="25" r="2.2" fill="#FBBF24"/>
+          </svg>
+          <span>Print</span>
+        </div>
+      </div>
+
+      <input type="file" id="fileInput" accept="image/*" multiple onchange="handleFiles(this.files)">
     </div>
+
+    <!-- Right Column: Dedicated Live Sheet Preview, Downloads & Layout Controls -->
+    <div class="glass-panel preview-panel" style="display: flex; flex-direction: column; gap: 16px;">
+      <div>
+        <div class="section-label">
+          <span>Live Paper Preview</span>
+          <span id="pageCountBadge" style="font-size:12px; font-weight:800; color:var(--digi-green); background:rgba(16,185,129,0.12); padding:2px 10px; border-radius:12px;">A4 • Page 1 of 1</span>
+        </div>
+        <!-- Live Multi-Page Canvas Stage -->
+        <div class="preview-stage" id="previewStage">
+          <div class="sheet-page-wrap">
+            <canvas id="sheetCanvas" class="sheet-canvas" width="1654" height="2339"></canvas>
+          </div>
+        </div>
+
+        <!-- Download Formats -->
+        <div class="export-strip" style="margin-top: 14px;">
+          <button class="export-pill green" onclick="downloadImage('png')">⬇ PNG</button>
+          <button class="export-pill" onclick="downloadImage('jpeg')">⬇ JPG</button>
+          <button class="export-pill style-pdf" style="background: linear-gradient(135deg, #7c3aed, #5b21b6); box-shadow: 0 6px 18px rgba(124, 58, 237, 0.3);" onclick="triggerPrint()">📄 PDF</button>
+        </div>
+      </div>
+
+      <!-- Layout & Photo Count Controls -->
+      <div style="border-top: 1px solid var(--glass-border); padding-top: 14px;">
+        <div class="section-label"><span>Photo Size & Layout Options</span></div>
+        <div class="controls-row">
+          <div class="control-group">
+            <label>Photo / Print Layout</label>
+            <select id="photoCountMode" onchange="onLayoutModeChange()">
+              <option value="auto">Plain Paper / Auto Fit</option>
+              <option value="custom_count">Custom Photo Count (Passport Grid)</option>
+              <option value="passport_4">Passport (4 Photos + Studio Card)</option>
+              <option value="stamp_12">Stamp Size (2.5 x 3.0 cm Grid)</option>
+              <option value="id_card">ID Card (Front & Back)</option>
+              <option value="1">Full Single Page</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label>Photos Per Page (പേജിലെ എണ്ണം)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" id="customPhotoCount" value="1" min="1" max="100" onkeydown="if(event.key==='Enter') applyPhotoCount()">
+              <button class="mini-btn" onclick="applyPhotoCount()" style="padding: 8px 14px;">OK</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <label>Studio File No.</label>
+            <input type="text" id="fileNoInput" value="DH-1042" oninput="renderSheet()">
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <label class="toggle-chip" title="On: Divides the paper equally into the given number of photos & fits them | Off: Keeps exact 3.5x4.5 cm Passport Size">
+            <input type="checkbox" id="fitToSheet" checked onchange="renderSheet()">
+            📐 Fit to Paper (പേപ്പറിൽ ഫിറ്റ് ആക്കുക)
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="faceBoost" checked onchange="renderSheet()">
+            ✨ Face-Safe Clarity Boost
+          </label>
+          <label class="toggle-chip" title="Removes dark shadows from mobile document/certificate photos & whitens background like a flatbed scanner">
+            <input type="checkbox" id="docScanWhite" onchange="renderSheet()">
+            📄 Document Scan (White BG)
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="cutLines" onchange="renderSheet()">
+            ✂️ Passport Cut Lines
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Section: Printer Defaults & Paper Size Management -->
+  <div class="bottom-utilities">
+    <div class="glass-panel">
+      <div class="section-label">
+        <span>Default Printer Setup</span>
+        <span style="color:var(--digi-green); font-size:11px;">Tap to Change</span>
+      </div>
+      <div class="printer-dropdown-wrapper">
+        <div id="activePrinterSlot"></div>
+        <div class="printer-dropdown-list" id="printerDropdownList"></div>
+      </div>
+      <div class="inline-add">
+        <input type="text" id="newPrinterInput" placeholder="Add custom printer name...">
+        <button class="mini-btn" onclick="addCustomPrinter()">+ Add</button>
+      </div>
+    </div>
+
+    <div class="glass-panel">
+      <div class="section-label">
+        <span>Paper Sizes & Backup</span>
+        <span style="color:var(--text-muted); font-size:11px;">Add • Edit • Delete</span>
+      </div>
+      <div class="paper-manage-list" id="paperManageList"></div>
+      <div class="inline-add" style="margin-bottom: 12px;">
+        <input type="text" id="customPaperName" placeholder="Name (e.g. A5)">
+        <input type="text" id="customPaperDim" placeholder="Size (e.g. 148x210 mm)" style="max-width:140px;">
+        <button class="mini-btn" id="addPaperBtn" onclick="addCustomPaper()">+ Add</button>
+      </div>
+      <div class="export-strip" style="margin-top: 8px;">
+        <button class="export-pill green" style="padding:10px; font-size:13px;" onclick="exportBackup()">💾 Backup</button>
+        <button class="export-pill" style="padding:10px; font-size:13px;" onclick="document.getElementById('backupFileInput').click()">📂 Restore</button>
+        <input type="file" id="backupFileInput" accept=".json" onchange="importBackup(this.files[0])">
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <strong>DiGiHUB</strong> Digital Public Service & Studio • Ph: 8289828115
+  </footer>
 </div>
 
-<div id="toast"></div>
+<!-- Camera Modal -->
+<div class="modal-backdrop" id="cameraModal">
+  <div class="modal-card">
+    <h3 style="margin-bottom:6px;">DiGi Studio Camera</h3>
+    <video id="cameraFeed" autoplay playsinline></video>
+    <div style="display:flex; gap:10px; justify-content:center;">
+      <button class="export-pill green" onclick="captureSnap()">📸 Capture Photo</button>
+      <button class="export-pill" style="background:#475569;" onclick="closeCamera()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal with 1225 PIN & Yes / No -->
+<div class="modal-backdrop" id="deleteConfirmModal">
+  <div class="modal-card" style="max-width: 390px;">
+    <h3 style="margin-bottom:8px; color:#f87171;">⚠️ ഡിലീറ്റ് ചെയ്യണോ?</h3>
+    <p id="deleteConfirmText" style="font-size:14px; color:var(--text-main); margin-bottom:14px;">ഈ പേപ്പർ സൈസ് ഡിലീറ്റ് ചെയ്യണോ?</p>
+    <div id="deletePinBox" style="margin-bottom:14px;">
+      <label style="display:block; font-size:12px; color:var(--text-muted); margin-bottom:6px;">ഡിലീറ്റ് ചെയ്യാൻ PIN നൽകുക (1225)</label>
+      <input type="password" id="deletePinInput" placeholder="Enter PIN" style="text-align:center; font-size:18px; letter-spacing:4px;" onkeydown="if(event.key==='Enter') confirmDeleteAction()">
+      <div id="deletePinError" style="color:#f87171; font-size:12px; margin-top:6px; display:none;">തെറ്റായ PIN! 1225 നൽകുക.</div>
+    </div>
+    <div style="display:flex; gap:12px; justify-content:center;">
+      <button class="export-pill" style="background:linear-gradient(135deg, #ef4444, #dc2626);" onclick="confirmDeleteAction()">Yes, Delete</button>
+      <button class="export-pill" style="background:#475569;" onclick="closeDeleteModal()">No</button>
+    </div>
+  </div>
+</div>
+
+<!-- Status Toast Message -->
+<div id="toastMsg" style="position:fixed; bottom:24px; right:24px; background:#10b981; color:#fff; padding:12px 20px; border-radius:12px; font-size:13px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.4); display:none; z-index:1000;"></div>
 
 <script>
-    const STORAGE_KEY = 'digihub_notepad_pro_v8';
-    const CONTACTS_KEY = 'digihub_notepad_contacts_v1';
-    const DEFAULT_WA_KEY = 'digihub_notepad_default_wa_v1';
-    const LOGO_KEY = 'digihub_notepad_logo_v1';
-    const LOGO_PASS = '1225';
+  const defaultPapers = [
+    { id: 'pa4', name: 'A4', desc: '210 × 297 mm', w: 1654, h: 2339, color: 'linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(37, 99, 235, 0.45))' },
+    { id: 'pa6', name: 'A6', desc: '105 × 148 mm', w: 827, h: 1169, color: 'linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.45))' },
+    { id: 'pa3', name: 'A3', desc: '297 × 420 mm', w: 2339, h: 3308, color: 'linear-gradient(135deg, rgba(139, 92, 246, 0.35), rgba(124, 58, 237, 0.45))' },
+    { id: 'p4x6', name: '4x6', desc: '102 × 152 mm', w: 800, h: 1200, color: 'linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.45))' },
+    { id: 'ppvc', name: 'PVC Card', desc: '85.6 × 54 mm', w: 1011, h: 638, color: 'linear-gradient(135deg, rgba(236, 72, 153, 0.35), rgba(219, 39, 119, 0.45))' }
+  ];
 
-    const CLASSIC_COLORS = [
-        '#fef08a', '#fde047', '#fed7aa', '#fbcfe8', '#bae6fd', '#bbf7d0',
-        '#ddd6fe', '#ffffff', '#10b981', '#0ea5e9', '#f59e0b', '#1e293b'
-    ];
+  let papers = JSON.parse(localStorage.getItem('digihub_papers_v3')) || defaultPapers;
+  
+  // Ensure A4 is always set as the default paper on startup
+  const a4Index = papers.findIndex(p => p.id === 'pa4' || p.name.trim().toUpperCase() === 'A4');
+  if (a4Index > 0) {
+    const a4Paper = papers.splice(a4Index, 1)[0];
+    papers.unshift(a4Paper);
+  }
 
-    let selectedColor = '#fef08a';
-    let deleteId = null;
-    let lastActiveSlideIndex = 0;
-    let sharedAudioCtx = null;
-    let activeQueue = [];
+  let printers = JSON.parse(localStorage.getItem('digihub_printers')) || [
+    'Epson L18050 Photo Printer',
+    'Canon imageRUNNER C3326 (IP)',
+    'Microsoft Print to PDF'
+  ];
+  let defaultPrinter = localStorage.getItem('digihub_default_printer') || printers[0];
+  let uploadedImages = [];
+  let videoStream = null;
+  let isDropdownOpen = false;
+  let isPrinterDropdownOpen = false;
+  let isAnimating = false;
+  let editingPaperIdx = null;
+  let pendingDeleteIdx = null;
+  let pendingDeleteType = null; // 'paper' or 'photoSlice'
+  let pendingPhotoSlice = null;
 
-    // Register Service Worker for Background Notifications
-    if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-            navigator.serviceWorker.register('data:text/javascript;charset=utf-8,' + encodeURIComponent(`
-                self.addEventListener('push', event => {
-                    const data = event.data ? event.data.json() : {};
-                    event.waitUntil(
-                        self.registration.showNotification(data.title || 'DiGi Note', {
-                            body: data.body || '',
-                            icon: '/favicon.ico',
-                            data: { url: self.location.origin }
-                        })
-                    );
-                });
-                self.addEventListener('notificationclick', event => {
-                    event.notification.close();
-                    event.waitUntil(
-                        clients.openWindow(event.notification.data.url)
-                    );
-                });
-            `)).catch(() => {});
-        });
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toastMsg');
+    if (!t) return;
+    t.textContent = msg;
+    t.style.background = isError ? '#ef4444' : '#10b981';
+    t.style.display = 'block';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.display = 'none'; }, 3000);
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    const clockEl = document.getElementById('liveClock');
+    if (clockEl) {
+      clockEl.innerHTML = `${timeStr}<span>${dd}-${mm}-${yyyy} (IST)</span>`;
     }
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
 
-    // Request Notification Permission on App Load
-    document.addEventListener('DOMContentLoaded', () => {
-        if ('Notification' in window && Notification.permission === 'default') {
-            setTimeout(() => {
-                Notification.requestPermission();
-            }, 1000);
-        }
+  const themeBtn = document.getElementById('themeToggle');
+  themeBtn.addEventListener('click', () => {
+    const html = document.documentElement;
+    const isDark = html.getAttribute('data-theme') === 'dark';
+    html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    themeBtn.textContent = isDark ? '🌙' : '☀️';
+  });
+
+  function uploadLogo(input) {
+    if (!input.files || !input.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      localStorage.setItem('digihub_custom_logo', e.target.result);
+      applySavedLogo();
+      showToast('Studio Logo updated!');
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+
+  function applySavedLogo() {
+    const saved = localStorage.getItem('digihub_custom_logo');
+    const img = document.getElementById('logoImg');
+    const txt = document.getElementById('logoText');
+    if (saved && img && txt) {
+      img.src = saved;
+      img.style.display = 'block';
+      txt.style.display = 'none';
+    }
+  }
+  applySavedLogo();
+
+  function togglePaperDropdown() {
+    if (isAnimating) return;
+    isDropdownOpen = !isDropdownOpen;
+    const list = document.getElementById('paperDropdownList');
+    const chevron = document.getElementById('paperChevron');
+    if (isDropdownOpen) {
+      list.classList.add('open');
+      if (chevron) chevron.classList.add('rotated');
+    } else {
+      list.classList.remove('open');
+      if (chevron) chevron.classList.remove('rotated');
+    }
+  }
+
+  function renderPaperDeck() {
+    const activeSlot = document.getElementById('activePaperSlot');
+    const list = document.getElementById('paperDropdownList');
+    activeSlot.innerHTML = '';
+    list.innerHTML = '';
+    list.classList.remove('open');
+    isDropdownOpen = false;
+
+    const topPaper = papers[0];
+    const topCard = document.createElement('div');
+    topCard.className = 'paper-card active-top';
+    topCard.style.background = topPaper.color;
+    topCard.innerHTML = `
+      <div class="paper-info">
+        <h4>${topPaper.name}</h4>
+        <p>${topPaper.desc}</p>
+      </div>
+      <span class="chevron-icon" id="paperChevron">▼</span>
+    `;
+    topCard.onclick = togglePaperDropdown;
+    activeSlot.appendChild(topCard);
+
+    for (let i = 1; i < papers.length; i++) {
+      const paper = papers[i];
+      const optCard = document.createElement('div');
+      optCard.className = 'paper-card';
+      optCard.style.background = paper.color;
+      optCard.innerHTML = `
+        <div class="paper-info">
+          <h4>${paper.name}</h4>
+          <p>${paper.desc}</p>
+        </div>
+        <span style="font-size:12px; opacity:0.85; font-weight:600;">Select ↑</span>
+      `;
+      optCard.onclick = () => {
+        if (isAnimating) return;
+        isAnimating = true;
+        optCard.classList.add('gliding-up');
+        const topRect = topCard.getBoundingClientRect();
+        const optRect = optCard.getBoundingClientRect();
+        const deltaY = topRect.top - optRect.top;
+        optCard.style.transform = `translateY(${deltaY}px) scale(1.02)`;
+
+        setTimeout(() => {
+          const selected = papers.splice(i, 1)[0];
+          papers.unshift(selected);
+          saveState();
+          isAnimating = false;
+          renderPaperDeck();
+          renderPaperManageList();
+          renderSheet();
+        }, 420);
+      };
+      list.appendChild(optCard);
+    }
+  }
+
+  function renderPaperManageList() {
+    const container = document.getElementById('paperManageList');
+    container.innerHTML = '';
+    papers.forEach((p, idx) => {
+      const isEditing = editingPaperIdx === idx;
+      const row = document.createElement('div');
+      row.className = 'paper-manage-row' + (isEditing ? ' editing' : '');
+      row.innerHTML = `
+        <input type="text" id="pName_${idx}" value="${p.name}" ${!isEditing ? 'disabled' : ''} style="flex:1;" placeholder="Name">
+        <input type="text" id="pDesc_${idx}" value="${p.desc}" ${!isEditing ? 'disabled' : ''} style="flex:1.2;" placeholder="Dimensions">
+        <button class="edit-paper-btn ${isEditing ? 'saving' : ''}" onclick="toggleEditPaperRow(${idx})" title="${isEditing ? 'Save Changes' : 'Edit Paper Size'}">
+          ${isEditing ? '✔ Save' : '✏️'}
+        </button>
+        ${papers.length > 1 ? `<button class="del-paper-btn" onclick="requestDeletePaper(${idx})" title="Delete Paper Size">✕</button>` : ''}
+      `;
+      container.appendChild(row);
     });
+  }
 
-    // Realistic Book Page-Flip Sound Effect
-    function playPageFlipSound() {
-        try {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return;
-            if (!sharedAudioCtx) {
-                sharedAudioCtx = new AudioCtx();
-            }
-            if (sharedAudioCtx.state === 'suspended') {
-                sharedAudioCtx.resume();
-            }
-
-            const ctx = sharedAudioCtx;
-            const duration = 0.24;
-            const bufferSize = Math.floor(ctx.sampleRate * duration);
-            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-            const data = buffer.getChannelData(0);
-
-            for (let i = 0; i < bufferSize; i++) {
-                const t = i / bufferSize;
-                const envelope = Math.sin(t * Math.PI) * Math.pow(1 - t, 0.72);
-                data[i] = (Math.random() * 2 - 1) * envelope;
-            }
-
-            const noise = ctx.createBufferSource();
-            noise.buffer = buffer;
-
-            const filter = ctx.createBiquadFilter();
-            filter.type = 'bandpass';
-            filter.frequency.setValueAtTime(1050, ctx.currentTime);
-            filter.frequency.exponentialRampToValueAtTime(2700, ctx.currentTime + duration);
-            filter.Q.value = 1.4;
-
-            const gain = ctx.createGain();
-            gain.gain.setValueAtTime(0.32, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
-
-            noise.connect(filter);
-            filter.connect(gain);
-            gain.connect(ctx.destination);
-            noise.start();
-        } catch (e) {}
-    }
-
-    function ensureInitialData() {
-        const existing = localStorage.getItem(STORAGE_KEY);
-        if (!existing) {
-            const today = new Date().toISOString().split('T')[0];
-            const starter = [
-                {
-                    id: Date.now(),
-                    title: 'DIGI NOTE',
-                    date: today,
-                    text: 'TAP THE RED PIN ON TOP FOR OPTIONS.\nSWIPE LEFT OR RIGHT FOR MORE NOTES.\nTAP + ON THIS CARD TO ADD A NOTE.',
-                    color: '#fef08a',
-                    isEmergency: false,
-                    reminderTime: null,
-                    reminderTriggered: false,
-                    waName: '',
-                    waNumber: '',
-                    createdAt: Date.now()
-                }
-            ];
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(starter));
-        }
-    }
-    ensureInitialData();
-
-    const swatchContainer = document.getElementById('classic-swatches');
-    CLASSIC_COLORS.forEach(hex => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'swatch-btn';
-        btn.style.backgroundColor = hex;
-        btn.dataset.hex = hex.toLowerCase();
-        btn.onclick = () => selectCustomColor(hex);
-        swatchContainer.appendChild(btn);
-    });
-
-    function selectCustomColor(hex) {
-        selectedColor = hex;
-        document.getElementById('current-color-dot').style.backgroundColor = hex;
-        document.getElementById('universal-color-input').value = hex;
-        document.querySelectorAll('.swatch-btn').forEach(b => {
-            b.classList.toggle('active', b.dataset.hex === hex.toLowerCase());
-        });
-    }
-
-    function toggleColorPopover(e) {
-        e.stopPropagation();
-        document.getElementById('color-popover').classList.toggle('open');
-    }
-
-    document.addEventListener('click', () => {
-        document.getElementById('color-popover').classList.remove('open');
-        document.querySelectorAll('.pin-menu.open').forEach(m => m.classList.remove('open'));
-    });
-
-    function getContrastTextColor(hexColor) {
-        const hex = hexColor.replace('#', '');
-        const r = parseInt(hex.substr(0, 2), 16);
-        const g = parseInt(hex.substr(2, 2), 16);
-        const b = parseInt(hex.substr(4, 2), 16);
-        const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
-        return yiq >= 145 ? '#0f172a' : '#f8fafc';
-    }
-
-    function updateClock() {
-        const now = new Date();
-        const malDays = ['ഞായർ', 'തിങ്കൾ', 'ചൊവ്വ', 'ബുധൻ', 'വ്യാഴം', 'വെള്ളി', 'ശനി'];
-        const dd = String(now.getDate()).padStart(2, '0');
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const yyyy = now.getFullYear();
-        const dayName = malDays[now.getDay()];
-        const timeStr = now.toLocaleTimeString('en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: true
-        });
-        document.getElementById('live-datetime-line').textContent = `${dd}/${mm}/${yyyy} (${dayName}) • ${timeStr}`;
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    function toggleTheme() {
-        document.body.classList.toggle('light-theme');
-        const isLight = document.body.classList.contains('light-theme');
-        localStorage.setItem('digihub_notepad_theme', isLight ? 'light' : 'dark');
-        updateThemeIcon(isLight);
-    }
-
-    function updateThemeIcon(isLight) {
-        const icon = document.getElementById('theme-icon');
-        if (isLight) {
-            icon.innerHTML = `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>`;
-        } else {
-            icon.innerHTML = `<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>`;
-        }
-    }
-
-    if (localStorage.getItem('digihub_notepad_theme') === 'light') {
-        document.body.classList.add('light-theme');
-        updateThemeIcon(true);
-    }
-
-    function loadSavedLogo() {
-        const savedLogo = localStorage.getItem(LOGO_KEY);
-        const container = document.getElementById('brand-logo-container');
-        if (savedLogo) {
-            container.innerHTML = `<img src="${savedLogo}" alt="Logo">`;
-        } else {
-            container.textContent = 'DiGi';
-        }
-    }
-    loadSavedLogo();
-
-    function promptLogoChange() {
-        document.getElementById('logo-confirm-modal').style.display = 'flex';
-    }
-
-    function closeLogoConfirm() {
-        document.getElementById('logo-confirm-modal').style.display = 'none';
-    }
-
-    function openPasswordDialog() {
-        closeLogoConfirm();
-        document.getElementById('logo-password-input').value = '';
-        document.getElementById('password-modal').style.display = 'flex';
-        setTimeout(() => document.getElementById('logo-password-input').focus(), 50);
-    }
-
-    function closePasswordDialog() {
-        document.getElementById('password-modal').style.display = 'none';
-    }
-
-    function verifyLogoPassword() {
-        const entered = document.getElementById('logo-password-input').value.trim();
-        if (entered === LOGO_PASS) {
-            closePasswordDialog();
-            document.getElementById('logo-file-input').click();
-        } else {
-            showToast('Incorrect Password!');
-        }
-    }
-
-    function handleLogoFile(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(evt) {
-            localStorage.setItem(LOGO_KEY, evt.target.result);
-            loadSavedLogo();
-            showToast('Logo Updated!');
-        };
-        reader.readAsDataURL(file);
-        e.target.value = '';
-    }
-
-    function sanitizePhone(raw) {
-        return (raw || '').replace(/[^\d]/g, '').replace(/^0+/, '');
-    }
-
-    function cleanPhoneInput(el) {
-        el.value = sanitizePhone(el.value);
-    }
-
-    function getContacts() {
-        return JSON.parse(localStorage.getItem(CONTACTS_KEY)) || [];
-    }
-
-    function saveContact(name, number) {
-        if (!name || !number) return;
-        let contacts = getContacts();
-        const existingIdx = contacts.findIndex(c => c.name.toLowerCase() === name.toLowerCase());
-        if (existingIdx >= 0) {
-            contacts[existingIdx].number = number;
-        } else {
-            contacts.push({ name: name.toUpperCase(), number });
-        }
-        localStorage.setItem(CONTACTS_KEY, JSON.stringify(contacts));
-    }
-
-    function refreshContactDatalist() {
-        const dl = document.getElementById('saved-wa-contacts');
-        dl.innerHTML = '';
-        getContacts().forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = c.name;
-            opt.label = '+' + c.number;
-            dl.appendChild(opt);
-        });
-    }
-
-    function onContactNameInput(val) {
-        const match = getContacts().find(c => c.name.toLowerCase() === val.trim().toLowerCase());
+  function toggleEditPaperRow(idx) {
+    if (editingPaperIdx === idx) {
+      // Save edits
+      const newName = document.getElementById(`pName_${idx}`).value.trim();
+      const newDesc = document.getElementById(`pDesc_${idx}`).value.trim();
+      if (newName) papers[idx].name = newName;
+      if (newDesc) {
+        papers[idx].desc = newDesc;
+        // Auto-parse dimensions if typed like 148x210 or 148 x 210 mm
+        const match = newDesc.match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/i);
         if (match) {
-            document.getElementById('wa-number').value = sanitizePhone(match.number);
+          const dim1 = parseFloat(match[1]);
+          const dim2 = parseFloat(match[2]);
+          const isInch = /in|inch|"/i.test(newDesc) || (dim1 <= 20 && dim2 <= 20);
+          const factor = isInch ? 200 : 7.874; // ~200 DPI
+          papers[idx].w = Math.round(dim1 * factor);
+          papers[idx].h = Math.round(dim2 * factor);
         }
+      }
+      editingPaperIdx = null;
+      saveState();
+      renderPaperDeck();
+      renderPaperManageList();
+      renderSheet();
+      showToast('Paper size updated!');
+    } else {
+      editingPaperIdx = idx;
+      renderPaperManageList();
+      setTimeout(() => {
+        const inp = document.getElementById(`pName_${idx}`);
+        if (inp) inp.focus();
+      }, 50);
+    }
+  }
+
+  function requestDeletePaper(idx) {
+    pendingDeleteType = 'paper';
+    pendingDeleteIdx = idx;
+    document.getElementById('deleteConfirmText').textContent = `"${papers[idx].name}" ഡിലീറ്റ് ചെയ്യണോ?`;
+    document.getElementById('deletePinBox').style.display = 'block';
+    document.getElementById('deletePinInput').value = '';
+    document.getElementById('deletePinError').style.display = 'none';
+    document.getElementById('deleteConfirmModal').style.display = 'flex';
+    setTimeout(() => document.getElementById('deletePinInput').focus(), 100);
+  }
+
+  function requestDeletePagePhotos(startIdx, count, pageNum) {
+    pendingDeleteType = 'photoSlice';
+    pendingPhotoSlice = { startIdx, count };
+    document.getElementById('deleteConfirmText').textContent = `Page ${pageNum}-ലെ ഈ ഫോട്ടോ ഡിലീറ്റ് ചെയ്യണോ?`;
+    document.getElementById('deletePinBox').style.display = 'none';
+    document.getElementById('deleteConfirmModal').style.display = 'flex';
+  }
+
+  function confirmDeleteAction() {
+    if (pendingDeleteType === 'paper' && pendingDeleteIdx !== null && papers.length > 1) {
+      const pinVal = document.getElementById('deletePinInput').value.trim();
+      if (pinVal !== '1225') {
+        document.getElementById('deletePinError').style.display = 'block';
+        return;
+      }
+      papers.splice(pendingDeleteIdx, 1);
+      if (editingPaperIdx === pendingDeleteIdx) editingPaperIdx = null;
+      saveState();
+      renderPaperDeck();
+      renderPaperManageList();
+      renderSheet();
+      showToast('Paper size deleted!');
+    } else if (pendingDeleteType === 'photoSlice' && pendingPhotoSlice !== null) {
+      uploadedImages.splice(pendingPhotoSlice.startIdx, pendingPhotoSlice.count);
+      if (uploadedImages.length === 0) {
+        document.getElementById('fileInput').value = '';
+      }
+      renderSheet();
+      showToast('ഫോട്ടോ ഡിലീറ്റ് ചെയ്തു!');
+    }
+    closeDeleteModal();
+  }
+
+  function closeDeleteModal() {
+    pendingDeleteType = null;
+    pendingDeleteIdx = null;
+    pendingPhotoSlice = null;
+    document.getElementById('deleteConfirmModal').style.display = 'none';
+  }
+
+  function togglePrinterDropdown() {
+    isPrinterDropdownOpen = !isPrinterDropdownOpen;
+    const list = document.getElementById('printerDropdownList');
+    const chevron = document.getElementById('printerChevron');
+    if (isPrinterDropdownOpen) {
+      list.classList.add('open');
+      if (chevron) chevron.classList.add('rotated');
+    } else {
+      list.classList.remove('open');
+      if (chevron) chevron.classList.remove('rotated');
+    }
+  }
+
+  function renderPrinters() {
+    const activeSlot = document.getElementById('activePrinterSlot');
+    const list = document.getElementById('printerDropdownList');
+    activeSlot.innerHTML = '';
+    list.innerHTML = '';
+    list.classList.remove('open');
+    isPrinterDropdownOpen = false;
+
+    const defIdx = printers.indexOf(defaultPrinter);
+    if (defIdx > 0) {
+      printers.splice(defIdx, 1);
+      printers.unshift(defaultPrinter);
     }
 
-    function showToast(msg) {
-        const toast = document.getElementById('toast');
-        toast.textContent = msg;
-        toast.classList.add('show');
-        setTimeout(() => toast.classList.remove('show'), 2600);
+    const activeCard = document.createElement('div');
+    activeCard.className = 'printer-card active-printer';
+    activeCard.innerHTML = `
+      <span>🖨️ ${defaultPrinter}</span>
+      <span class="chevron-icon" id="printerChevron" style="font-size:13px;">▼</span>
+    `;
+    activeCard.onclick = togglePrinterDropdown;
+    activeSlot.appendChild(activeCard);
+
+    for (let i = 1; i < printers.length; i++) {
+      const p = printers[i];
+      const optCard = document.createElement('div');
+      optCard.className = 'printer-card option-printer';
+      optCard.innerHTML = `
+        <span>🖨️ ${p}</span>
+        <span style="font-size:11px; opacity:0.85;">Select ↑</span>
+      `;
+      optCard.onclick = () => {
+        defaultPrinter = p;
+        localStorage.setItem('digihub_default_printer', p);
+        saveState();
+        renderPrinters();
+        showToast(`Default Printer: ${p}`);
+      };
+      list.appendChild(optCard);
+    }
+  }
+
+  function addCustomPrinter() {
+    const inp = document.getElementById('newPrinterInput');
+    const val = inp.value.trim();
+    if (!val) return;
+    if (!printers.includes(val)) {
+      printers.unshift(val);
+    }
+    defaultPrinter = val;
+    localStorage.setItem('digihub_default_printer', val);
+    inp.value = '';
+    saveState();
+    renderPrinters();
+    showToast(`Added & Set Default: ${val}`);
+  }
+
+  function addCustomPaper() {
+    const name = document.getElementById('customPaperName').value.trim();
+    const dim = document.getElementById('customPaperDim').value.trim();
+    if (!name) return;
+
+    let w = 1654, h = 2339;
+    const match = dim.match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/i);
+    if (match) {
+      const dim1 = parseFloat(match[1]);
+      const dim2 = parseFloat(match[2]);
+      const isInch = /in|inch|"/i.test(dim) || (dim1 <= 20 && dim2 <= 20);
+      const factor = isInch ? 200 : 7.874;
+      w = Math.round(dim1 * factor);
+      h = Math.round(dim2 * factor);
     }
 
-    function getNotes() {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-    }
+    const colors = [
+      'linear-gradient(135deg, rgba(234, 88, 12, 0.35), rgba(249, 115, 22, 0.45))',
+      'linear-gradient(135deg, rgba(13, 148, 136, 0.35), rgba(20, 184, 166, 0.45))',
+      'linear-gradient(135deg, rgba(79, 70, 229, 0.35), rgba(99, 102, 241, 0.45))'
+    ];
+    papers.push({
+      id: 'p_' + Date.now(),
+      name: name,
+      desc: dim || 'Custom Sheet Size',
+      w: w,
+      h: h,
+      color: colors[papers.length % colors.length],
+      mode: 'a4_6'
+    });
+    document.getElementById('customPaperName').value = '';
+    document.getElementById('customPaperDim').value = '';
+    saveState();
+    renderPaperDeck();
+    renderPaperManageList();
+    renderSheet();
+    showToast(`Added paper: ${name}`);
+  }
 
-    function saveNotes(notes) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-    }
-
-    function openBackupModal() {
-        document.getElementById('backup-modal').style.display = 'flex';
-    }
-
-    function closeBackupModal() {
-        document.getElementById('backup-modal').style.display = 'none';
-    }
-
-    function exportJSONFile() {
-        const data = {
-            notes: getNotes(),
-            contacts: getContacts(),
-            defaultWa: JSON.parse(localStorage.getItem(DEFAULT_WA_KEY) || 'null')
+  function handleFiles(files) {
+    if (!files || !files.length) return;
+    Array.from(files).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          uploadedImages.push(img);
+          renderSheet();
         };
-        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `DiGi_Note_Backup_${new Date().toISOString().split('T')[0]}.json`;
-        link.click();
-        closeBackupModal();
-        showToast('JSON File Downloaded!');
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function clearPhotos() {
+    uploadedImages = [];
+    document.getElementById('fileInput').value = '';
+    renderSheet();
+  }
+
+  function resetWorkspace() {
+    clearPhotos();
+    document.getElementById('customPhotoCount').value = '1';
+    document.getElementById('photoCountMode').value = 'auto';
+    document.getElementById('fileNoInput').value = 'DH-1042';
+    document.getElementById('fitToSheet').checked = true;
+    document.getElementById('faceBoost').checked = true;
+    document.getElementById('docScanWhite').checked = false;
+    document.getElementById('cutLines').checked = false;
+    renderSheet();
+    showToast('Workspace Refreshed!');
+  }
+
+  function applyPhotoCount() {
+    const modeEl = document.getElementById('photoCountMode');
+    const val = Math.max(1, parseInt(document.getElementById('customPhotoCount').value) || 1);
+    document.getElementById('customPhotoCount').value = val;
+    if (val > 1 && modeEl.value === 'auto') {
+      modeEl.value = 'custom_count';
+    }
+    renderSheet();
+    showToast(`Photos per page set to ${val}`);
+  }
+
+  function onLayoutModeChange() {
+    renderSheet();
+  }
+
+  function openCamera() {
+    const modal = document.getElementById('cameraModal');
+    const video = document.getElementById('cameraFeed');
+    modal.style.display = 'flex';
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      .then(stream => {
+        videoStream = stream;
+        video.srcObject = stream;
+      })
+      .catch(() => {
+        closeCamera();
+        showToast('Camera access denied or unavailable.', true);
+      });
+  }
+
+  function closeCamera() {
+    document.getElementById('cameraModal').style.display = 'none';
+    if (videoStream) {
+      videoStream.getTracks().forEach(t => t.stop());
+      videoStream = null;
+    }
+  }
+
+  function captureSnap() {
+    const video = document.getElementById('cameraFeed');
+    if (!video || !video.videoWidth) return;
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = video.videoWidth;
+    tempCanvas.height = video.videoHeight;
+    tempCanvas.getContext('2d').drawImage(video, 0, 0);
+    const img = new Image();
+    img.onload = () => {
+      uploadedImages.push(img);
+      renderSheet();
+      closeCamera();
+      showToast('Photo Captured!');
+    };
+    img.src = tempCanvas.toDataURL('image/png');
+  }
+
+  function drawSmartPhoto(ctx, img, x, y, w, h, cutLines) {
+    if (!img) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    const slotIsLandscape = w > h * 1.05;
+    const slotIsPortrait = h > w * 1.05;
+    const imgIsPortrait = img.height > img.width * 1.05;
+    const imgIsLandscape = img.width > img.height * 1.05;
+
+    const shouldRotate = (slotIsLandscape && imgIsPortrait) || (slotIsPortrait && imgIsLandscape);
+
+    ctx.translate(x + w / 2, y + h / 2);
+    if (shouldRotate) {
+      ctx.rotate(Math.PI / 2);
     }
 
-    function importJSONFile(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(evt) {
-            try {
-                const parsed = JSON.parse(evt.target.result);
-                if (Array.isArray(parsed)) {
-                    saveNotes(parsed);
-                } else if (parsed && Array.isArray(parsed.notes)) {
-                    saveNotes(parsed.notes);
-                    if (Array.isArray(parsed.contacts)) {
-                        localStorage.setItem(CONTACTS_KEY, JSON.stringify(parsed.contacts));
-                    }
-                    if (parsed.defaultWa) {
-                        localStorage.setItem(DEFAULT_WA_KEY, JSON.stringify(parsed.defaultWa));
-                    }
-                }
-                renderNotes();
-                closeBackupModal();
-                showToast('JSON Notes Loaded!');
-            } catch (err) {
-                showToast('Invalid JSON File!');
+    const drawBoxW = shouldRotate ? h : w;
+    const drawBoxH = shouldRotate ? w : h;
+    const imgRatio = img.width / img.height;
+    const boxRatio = drawBoxW / drawBoxH;
+    const ratioDiff = Math.max(imgRatio / boxRatio, boxRatio / imgRatio);
+
+    if (ratioDiff > 1.75) {
+      let drawW = drawBoxW;
+      let drawH = drawBoxW / imgRatio;
+      if (drawH > drawBoxH) {
+        drawH = drawBoxH;
+        drawW = drawBoxH * imgRatio;
+      }
+      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    } else {
+      let sWidth = img.width;
+      let sHeight = img.height;
+      let sx = 0;
+      let sy = 0;
+
+      if (imgRatio > boxRatio) {
+        sWidth = img.height * boxRatio;
+        sx = (img.width - sWidth) / 2;
+      } else {
+        sHeight = img.width / boxRatio;
+        sy = (img.height - sHeight) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sWidth, sHeight, -drawBoxW / 2, -drawBoxH / 2, drawBoxW, drawBoxH);
+    }
+    ctx.restore();
+
+    if (cutLines) {
+      ctx.save();
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.strokeRect(x, y, w, h);
+      ctx.restore();
+    }
+  }
+
+  function drawSinglePage(canvas, pageImages, isExport) {
+    const activePaper = papers[0];
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = activePaper.w;
+    canvas.height = activePaper.h;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const mode = document.getElementById('photoCountMode').value;
+    const count = Math.max(1, parseInt(document.getElementById('customPhotoCount').value) || 1);
+    const fitToSheet = document.getElementById('fitToSheet').checked;
+    const faceBoost = document.getElementById('faceBoost').checked;
+    const docScanWhite = document.getElementById('docScanWhite').checked;
+    const cutLines = document.getElementById('cutLines').checked;
+
+    if (pageImages.length === 0) {
+      if (!isExport) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const fontSize = Math.floor(Math.min(canvas.width, canvas.height) * 0.26);
+        ctx.font = `800 ${fontSize}px Poppins, sans-serif`;
+        ctx.fillText(activePaper.name.toUpperCase(), canvas.width / 2, canvas.height / 2);
+        ctx.restore();
+      }
+      return;
+    }
+
+    ctx.save();
+    if (docScanWhite) {
+      ctx.filter = 'grayscale(15%) brightness(1.28) contrast(1.65)';
+    } else if (faceBoost) {
+      ctx.filter = 'contrast(1.06) saturate(1.08) brightness(1.03)';
+    }
+
+    const edge = 14;
+    const gap = 12;
+
+    if (mode === '1' || (mode === 'auto' && count === 1 && fitToSheet)) {
+      const img = pageImages[0];
+      drawSmartPhoto(ctx, img, edge, edge, canvas.width - edge * 2, canvas.height - edge * 2, cutLines);
+    } else if (mode === 'id_card') {
+      const cardW = Math.min(canvas.width - edge * 2, 1011);
+      const cardH = Math.round(cardW * (54 / 85.6));
+      const startX = (canvas.width - cardW) / 2;
+      drawSmartPhoto(ctx, pageImages[0], startX, edge + 20, cardW, cardH, cutLines);
+      if (pageImages[1]) {
+        drawSmartPhoto(ctx, pageImages[1], startX, edge + 40 + cardH, cardW, cardH, cutLines);
+      }
+    } else {
+      let totalSlots = count;
+      if (mode === 'passport_4') totalSlots = 4;
+      if (mode === 'stamp_12' && count === 1) totalSlots = 12;
+
+      const slotsToFill = pageImages.length === 1 ? totalSlots : Math.min(totalSlots, pageImages.length);
+
+      if (fitToSheet) {
+        let bestCols = 1;
+        let bestRows = totalSlots;
+
+        if (totalSlots === 2) {
+          bestCols = canvas.width > canvas.height ? 2 : 1;
+          bestRows = canvas.width > canvas.height ? 1 : 2;
+        } else if (totalSlots === 3 || totalSlots === 4) {
+          bestCols = 2;
+          bestRows = 2;
+        } else if (totalSlots >= 5 && totalSlots <= 8) {
+          bestCols = canvas.width > canvas.height ? 4 : 2;
+          bestRows = canvas.width > canvas.height ? 2 : 4;
+        } else {
+          let bestScore = Infinity;
+          for (let c = 1; c <= totalSlots; c++) {
+            const r = Math.ceil(totalSlots / c);
+            const cellW = (canvas.width - edge * 2 - gap * (c - 1)) / c;
+            const cellH = (canvas.height - edge * 2 - gap * (r - 1)) / r;
+            const normRatio = Math.min(cellW, cellH) / Math.max(cellW, cellH);
+            const score = Math.abs(normRatio - 0.72) + (c * r - totalSlots) * 0.15;
+            if (score < bestScore) {
+              bestScore = score;
+              bestCols = c;
+              bestRows = r;
             }
-        };
-        reader.readAsText(file);
-        e.target.value = '';
-    }
-
-    function handleOverlayClick(e) {
-        if (e.target.id === 'note-modal') closeModal();
-    }
-
-    function openModal(id = null) {
-        playPageFlipSound();
-        closeAllPinMenus();
-        refreshContactDatalist();
-        const defaultWa = JSON.parse(localStorage.getItem(DEFAULT_WA_KEY) || 'null');
-        const defaultLabel = document.getElementById('default-wa-display');
-        defaultLabel.textContent = defaultWa && defaultWa.number ? `Default: +${defaultWa.number}` : '';
-
-        if (id) {
-            const note = getNotes().find(n => n.id === id);
-            if (!note) return;
-            document.getElementById('edit-id').value = note.id;
-            document.getElementById('note-title').value = (note.title || '').toUpperCase();
-            document.getElementById('note-date').value = note.date;
-            document.getElementById('note-text').value = (note.text || '').toUpperCase();
-            document.getElementById('note-emergency').checked = !!note.isEmergency;
-            document.getElementById('note-reminder-time').value = note.reminderTime || '';
-            document.getElementById('wa-name').value = (note.waName || '').toUpperCase();
-            document.getElementById('wa-number').value = sanitizePhone(note.waNumber || '');
-            document.getElementById('wa-set-default').checked = false;
-            selectCustomColor(note.color || '#fef08a');
-            document.getElementById('modal-title').textContent = 'Edit Note';
-        } else {
-            document.getElementById('edit-id').value = '';
-            document.getElementById('note-title').value = '';
-            document.getElementById('note-date').value = new Date().toISOString().split('T')[0];
-            document.getElementById('note-text').value = '';
-            document.getElementById('note-emergency').checked = false;
-            document.getElementById('note-reminder-time').value = '';
-            document.getElementById('wa-name').value = defaultWa ? (defaultWa.name || '').toUpperCase() : '';
-            document.getElementById('wa-number').value = defaultWa ? sanitizePhone(defaultWa.number || '') : '';
-            document.getElementById('wa-set-default').checked = false;
-            selectCustomColor('#fef08a');
-            document.getElementById('modal-title').textContent = 'New Note';
-        }
-        document.getElementById('note-modal').style.display = 'flex';
-        setTimeout(() => document.getElementById('note-title').focus(), 50);
-    }
-
-    function closeModal() {
-        playPageFlipSound();
-        document.getElementById('note-modal').style.display = 'none';
-        document.getElementById('color-popover').classList.remove('open');
-    }
-
-    function saveNote() {
-        const title = document.getElementById('note-title').value.trim().toUpperCase();
-        const date = document.getElementById('note-date').value || new Date().toISOString().split('T')[0];
-        const text = document.getElementById('note-text').value.trim().toUpperCase();
-        const isEmergency = document.getElementById('note-emergency').checked;
-        const reminderTime = document.getElementById('note-reminder-time').value || null;
-        const editId = document.getElementById('edit-id').value;
-        const waName = document.getElementById('wa-name').value.trim().toUpperCase();
-        const waNumber = sanitizePhone(document.getElementById('wa-number').value);
-        const setDefault = document.getElementById('wa-set-default').checked;
-
-        if (!title && !text) {
-            showToast('Enter Title or Note Content!');
-            return;
+          }
         }
 
-        if (waName && waNumber) {
-            saveContact(waName, waNumber);
+        const slotW = (canvas.width - edge * 2 - gap * (bestCols - 1)) / bestCols;
+        const slotH = (canvas.height - edge * 2 - gap * (bestRows - 1)) / bestRows;
+
+        for (let i = 0; i < slotsToFill; i++) {
+          const r = Math.floor(i / bestCols);
+          const c = i % bestCols;
+          const x = edge + c * (slotW + gap);
+          const y = edge + r * (slotH + gap);
+          const img = pageImages.length === 1 ? pageImages[0] : pageImages[i];
+          drawSmartPhoto(ctx, img, x, y, slotW, slotH, cutLines);
         }
+      } else {
+        const isStamp = mode === 'stamp_12';
+        const photoW = isStamp ? 197 : 276;
+        const photoH = isStamp ? 236 : 354;
+        const cols = Math.max(1, Math.floor((canvas.width - edge * 2 + gap) / (photoW + gap)));
 
-        if (setDefault && waNumber) {
-            localStorage.setItem(DEFAULT_WA_KEY, JSON.stringify({ name: waName, number: waNumber }));
+        for (let i = 0; i < slotsToFill; i++) {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const x = edge + c * (photoW + gap);
+          const y = edge + r * (photoH + gap);
+          const img = pageImages.length === 1 ? pageImages[0] : pageImages[i];
+          drawSmartPhoto(ctx, img, x, y, photoW, photoH, cutLines);
         }
-
-        let notes = getNotes();
-        if (editId) {
-            notes = notes.map(n => n.id == editId ? {
-                ...n,
-                title: title || 'NOTE',
-                date,
-                text,
-                isEmergency,
-                reminderTime,
-                reminderTriggered: reminderTime !== n.reminderTime ? false : n.reminderTriggered,
-                color: selectedColor,
-                waName,
-                waNumber,
-                updatedAt: Date.now()
-            } : n);
-            showToast('Note Updated!');
-        } else {
-            notes.unshift({
-                id: Date.now(),
-                title: title || 'NOTE',
-                date,
-                text,
-                isEmergency,
-                reminderTime,
-                reminderTriggered: false,
-                color: selectedColor,
-                waName,
-                waNumber,
-                createdAt: Date.now()
-            });
-            showToast('Note Saved!');
-        }
-
-        saveNotes(notes);
-        closeModal();
-        renderNotes();
+      }
     }
 
-    function openReminderModal(id) {
-        closeAllPinMenus();
-        const note = getNotes().find(n => n.id === id);
-        if (!note) return;
-        document.getElementById('reminder-note-id').value = id;
-        document.getElementById('quick-emergency-check').checked = !!note.isEmergency;
-        const input = document.getElementById('reminder-datetime-input');
-        const clearBtn = document.getElementById('clear-reminder-btn');
+    ctx.restore();
+  }
 
-        if (note.reminderTime) {
-            input.value = note.reminderTime;
-            clearBtn.style.display = 'inline-block';
-        } else {
-            const now = new Date(Date.now() + 5 * 60000);
-            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-            input.value = now.toISOString().slice(0, 16);
-            clearBtn.style.display = note.isEmergency ? 'inline-block' : 'none';
-        }
+  function renderSheet(isExport = false) {
+    const stage = document.getElementById('previewStage');
+    const badge = document.getElementById('pageCountBadge');
+    if (!stage) return;
 
-        document.getElementById('reminder-modal').style.display = 'flex';
+    const mode = document.getElementById('photoCountMode').value;
+    let perPage = Math.max(1, parseInt(document.getElementById('customPhotoCount').value) || 1);
+    if (mode === '1') perPage = 1;
+    if (mode === 'id_card') perPage = 2;
+    if (mode === 'passport_4') perPage = 4;
+    if (mode === 'stamp_12' && perPage === 1) perPage = 12;
+
+    const totalPages = uploadedImages.length === 0 ? 1 : Math.ceil(uploadedImages.length / perPage);
+    const activePaperName = papers[0].name.toUpperCase();
+    if (badge) {
+      badge.textContent = totalPages > 1 ? `${activePaperName} • Total ${totalPages} Pages` : `${activePaperName} • Page 1 of 1`;
     }
 
-    function closeReminderModal() {
-        document.getElementById('reminder-modal').style.display = 'none';
-    }
+    stage.innerHTML = '';
 
-    function saveReminder() {
-        const id = Number(document.getElementById('reminder-note-id').value);
-        const dtVal = document.getElementById('reminder-datetime-input').value || null;
-        const isEmerg = document.getElementById('quick-emergency-check').checked;
+    for (let p = 0; p < totalPages; p++) {
+      const wrap = document.createElement('div');
+      wrap.className = 'sheet-page-wrap';
 
-        const notes = getNotes().map(n => n.id === id ? {
-            ...n,
-            isEmergency: isEmerg,
-            reminderTime: dtVal,
-            reminderTriggered: false
-        } : n);
-        saveNotes(notes);
-        closeReminderModal();
-        renderNotes();
-        showToast(isEmerg ? 'Emergency Priority Set!' : 'Reminder Saved!');
-    }
+      if (totalPages > 1) {
+        const tag = document.createElement('div');
+        tag.className = 'page-tag';
+        tag.textContent = `${activePaperName} • Page ${p + 1} of ${totalPages}`;
+        wrap.appendChild(tag);
+      }
 
-    function clearReminder() {
-        const id = Number(document.getElementById('reminder-note-id').value);
-        const notes = getNotes().map(n => n.id === id ? {
-            ...n,
-            isEmergency: false,
-            reminderTime: null,
-            reminderTriggered: false
-        } : n);
-        saveNotes(notes);
-        closeReminderModal();
-        renderNotes();
-        showToast('Reminder Cleared!');
-    }
+      const canvas = document.createElement('canvas');
+      canvas.className = 'sheet-canvas';
+      if (p === 0) canvas.id = 'sheetCanvas';
 
-    // Advanced Notification Queue & Persistent Emergency Alerting
-    function checkReminders() {
-        const nowMs = Date.now();
-        let notes = getNotes();
-        let changed = false;
+      const activePaper = papers[0];
+      const maxRefHeight = 3308;
+      const scaleFactor = Math.min(1, Math.max(0.32, activePaper.h / maxRefHeight));
+      const visualHeightVh = Math.round(68 * scaleFactor);
+      canvas.style.height = `${visualHeightVh}vh`;
+      canvas.style.width = 'auto';
 
-        notes.forEach(n => {
-            if (n.reminderTime || n.isEmergency) {
-                const targetMs = n.reminderTime ? new Date(n.reminderTime).getTime() : 0;
-                
-                if (n.isEmergency) {
-                    const lastShown = n.emergencyLastShown || 0;
-                    if (nowMs - lastShown >= 60000) { // Repeat every 1 MINUTE
-                        n.emergencyLastShown = nowMs;
-                        changed = true;
-                        queueNotification(n);
-                    }
-                } else if (n.reminderTime && !n.reminderTriggered) {
-                    if (!isNaN(targetMs) && nowMs >= targetMs) {
-                        n.reminderTriggered = true;
-                        changed = true;
-                        queueNotification(n);
-                    }
-                }
-            }
-        });
+      const slice = uploadedImages.slice(p * perPage, (p + 1) * perPage);
+      drawSinglePage(canvas, slice, isExport);
 
-        if (changed) {
-            saveNotes(notes);
-        }
-    }
+      wrap.appendChild(canvas);
 
-    function queueNotification(note) {
-        // Prevent duplicate queuing of the same active alert
-        if (activeQueue.some(item => item.noteId === note.id)) return;
-
-        const container = document.getElementById('notification-queue-container');
-        const alertDiv = document.createElement('div');
-        alertDiv.className = 'sticky-reminder-alert' + (note.isEmergency ? ' is-emergency-alert' : '');
-        alertDiv.dataset.noteId = note.id;
-
-        const badgeText = note.isEmergency ? 'EMERGENCY ALERT' : 'REMINDER ALERT';
-        const timeLabel = note.reminderTime ? formatReminderLabel(note.reminderTime) : 'ACTIVE EMERGENCY';
-
-        const actionHtml = note.isEmergency 
-            ? `<div class="alert-actions-row">
-                 <button type="button" class="alert-btn alert-dismiss-btn" onclick="dismissStickyAlert(${note.id})">OK</button>
-                 <button type="button" class="alert-btn alert-emergency-off-btn" onclick="turnOffEmergencyStatus(${note.id})">EMERGENCY OFF</button>
-               </div>`
-            : `<button type="button" class="alert-dismiss-btn" style="padding:10px;width:100%;" onclick="dismissStickyAlert(${note.id})">OK</button>`;
-
-        alertDiv.innerHTML = `
-            <div class="alert-pin"></div>
-            <div class="alert-top-row">
-                <span>${badgeText}</span>
-                <span>${timeLabel}</span>
-            </div>
-            <div class="alert-title">${escapeHtml(note.title || 'REMINDER')}</div>
-            <div class="alert-body">${escapeHtml(note.text || '')}</div>
-            ${actionHtml}
+      if (uploadedImages.length > 0 && !isExport) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'sheet-trash-btn';
+        delBtn.title = 'Delete this photo/page';
+        delBtn.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+          </svg>
         `;
+        delBtn.onclick = () => requestDeletePagePhotos(p * perPage, slice.length, p + 1);
+        wrap.appendChild(delBtn);
+      }
 
-        container.appendChild(alertDiv);
-        activeQueue.push({ noteId: note.id, element: alertDiv });
-
-        setTimeout(() => {
-            alertDiv.classList.add('show');
-        }, 50);
-
-        if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification(note.title || 'DiGi Note', {
-                body: note.text || 'Notification Alert',
-                tag: 'digi-note-' + note.id,
-                requireInteraction: true
-            });
-        }
+      stage.appendChild(wrap);
     }
+  }
 
-    function dismissStickyAlert(noteId) {
-        const itemIndex = activeQueue.findIndex(item => item.noteId === noteId);
-        if (itemIndex === -1) return;
+  function downloadImage(format) {
+    renderSheet(true);
+    const canvases = document.querySelectorAll('canvas.sheet-canvas');
+    const fileNo = document.getElementById('fileNoInput').value.trim() || 'DiGiHUB';
+    canvases.forEach((canvas, idx) => {
+      const link = document.createElement('a');
+      const suffix = canvases.length > 1 ? `_Page${idx + 1}` : '';
+      link.download = `${fileNo}_${papers[0].name}${suffix}.${format}`;
+      link.href = canvas.toDataURL(`image/${format}`, 0.96);
+      link.click();
+    });
+    renderSheet(false);
+    showToast(canvases.length > 1 ? `Downloaded ${canvases.length} Pages (${format.toUpperCase()})!` : `Downloaded ${format.toUpperCase()}!`);
+  }
 
-        const item = activeQueue[itemIndex];
-        item.element.classList.remove('show');
-        setTimeout(() => {
-            if (item.element.parentNode) {
-                item.element.parentNode.removeChild(item.element);
-            }
-        }, 350);
+  function triggerPrint() {
+    renderSheet(true);
+    setTimeout(() => {
+      window.print();
+      clearPhotos();
+      showToast('Printed & Sheet Cleared!');
+    }, 150);
+  }
 
-        activeQueue.splice(itemIndex, 1);
-    }
+  function saveState() {
+    localStorage.setItem('digihub_papers_v3', JSON.stringify(papers));
+    localStorage.setItem('digihub_printers', JSON.stringify(printers));
+  }
 
-    function turnOffEmergencyStatus(noteId) {
-        let notes = getNotes();
-        notes = notes.map(n => n.id === noteId ? {
-            ...n,
-            isEmergency: false,
-            emergencyLastShown: 0
-        } : n);
-        saveNotes(notes);
-        renderNotes();
-        dismissStickyAlert(noteId);
-        showToast('Emergency Status Deactivated!');
-    }
+  function exportBackup() {
+    const data = { papers, printers, defaultPrinter };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'DiGiHUB_Studio_Backup.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Backup saved!');
+  }
 
-    setInterval(checkReminders, 5000);
+  function importBackup(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = JSON.parse(e.target.result);
+        if (data.papers) papers = data.papers;
+        if (data.printers) printers = data.printers;
+        if (data.defaultPrinter) defaultPrinter = data.defaultPrinter;
+        saveState();
+        renderPaperDeck();
+        renderPaperManageList();
+        renderPrinters();
+        renderSheet();
+        showToast('Backup restored!');
+      } catch (err) {
+        showToast('Invalid backup file.', true);
+      }
+    };
+    reader.readAsText(file);
+  }
 
-    function formatDisplayDate(isoDate) {
-        if (!isoDate) return '';
-        const [y, m, d] = isoDate.split('-');
-        return `${d}/${m}/${y}`;
-    }
-
-    function formatReminderLabel(dtStr) {
-        if (!dtStr) return '';
-        const d = new Date(dtStr);
-        if (isNaN(d.getTime())) return dtStr;
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-        return `${dd}/${mm} • ${time}`;
-    }
-
-    function togglePinMenu(e, id) {
-        e.stopPropagation();
-        const targetMenu = document.getElementById(`pin-menu-${id}`);
-        const isAlreadyOpen = targetMenu.classList.contains('open');
-        document.querySelectorAll('.pin-menu.open').forEach(m => m.classList.remove('open'));
-        if (!isAlreadyOpen) {
-            targetMenu.classList.add('open');
-        }
-    }
-
-    function closeAllPinMenus() {
-        document.querySelectorAll('.pin-menu.open').forEach(m => m.classList.remove('open'));
-    }
-
-    // Priority Sorting:
-    // 1. Emergency Reminders FIRST
-    // 2. Today's Notes SECOND (Default when no emergency reminder exists)
-    // 3. Other Dates THIRD
-    function sortNotesByPriority(notes, todayStr) {
-        return [...notes].sort((a, b) => {
-            const aEmerg = a.isEmergency ? 1 : 0;
-            const bEmerg = b.isEmergency ? 1 : 0;
-            if (aEmerg !== bEmerg) return bEmerg - aEmerg;
-
-            const aToday = a.date === todayStr ? 1 : 0;
-            const bToday = b.date === todayStr ? 1 : 0;
-            if (aToday !== bToday) return bToday - aToday;
-
-            if (a.date !== b.date) return b.date.localeCompare(a.date);
-            return (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt);
-        });
-    }
-
-    function renderNotes() {
-        const viewport = document.getElementById('carousel-viewport');
-        const dotsWrap = document.getElementById('carousel-dots');
-        viewport.innerHTML = '';
-        dotsWrap.innerHTML = '';
-
-        let rawNotes = getNotes();
-        const todayStr = new Date().toISOString().split('T')[0];
-
-        if (rawNotes.length === 0) {
-            rawNotes = [{
-                id: Date.now(),
-                title: 'DIGI NOTE',
-                date: todayStr,
-                text: 'TAP + ON THIS CARD TO ADD A NOTE.',
-                color: '#fef08a',
-                isEmergency: false,
-                reminderTime: null,
-                createdAt: Date.now()
-            }];
-            saveNotes(rawNotes);
-        }
-
-        const sortedNotes = sortNotesByPriority(rawNotes, todayStr);
-
-        sortedNotes.forEach((n, index) => {
-            const cardColor = n.color || '#fef08a';
-            const textColor = getContrastTextColor(cardColor);
-
-            const slide = document.createElement('div');
-            slide.className = 'carousel-slide';
-
-            const card = document.createElement('div');
-            card.className = 'note-card' + (n.isEmergency ? ' is-emergency-card' : '');
-            card.style.backgroundColor = cardColor;
-            card.style.color = textColor;
-
-            const dateLabel = n.date === todayStr
-                ? `Today (${formatDisplayDate(n.date)})`
-                : formatDisplayDate(n.date);
-
-            const emergencyRibbon = n.isEmergency
-                ? `<div class="emergency-ribbon">EMERGENCY PRIORITY</div>`
-                : '';
-
-            const reminderBadge = n.reminderTime
-                ? `<div class="reminder-pill">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-                    <span>${formatReminderLabel(n.reminderTime)}</span>
-                   </div>`
-                : '<span></span>';
-
-            card.innerHTML = `
-                <button type="button" class="pin-trigger" onclick="togglePinMenu(event, ${n.id})" aria-label="Note Actions"></button>
-                <div class="pin-menu" id="pin-menu-${n.id}" onclick="event.stopPropagation()">
-                    <!-- Copy -->
-                    <button type="button" class="pin-icon-btn" onclick="copyNote(${n.id})" aria-label="Copy" title="Copy">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="6" cy="6" r="3"></circle>
-                            <circle cx="6" cy="18" r="3"></circle>
-                            <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
-                            <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
-                            <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
-                        </svg>
-                    </button>
-                    <!-- Edit -->
-                    <button type="button" class="pin-icon-btn" onclick="openModal(${n.id})" aria-label="Edit" title="Edit">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                        </svg>
-                    </button>
-                    <!-- Reminder / Emergency -->
-                    <button type="button" class="pin-icon-btn bell-btn ${n.isEmergency ? 'emerg-active' : ''}" onclick="openReminderModal(${n.id})" aria-label="Reminder" title="Reminder / Emergency">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                        </svg>
-                    </button>
-                    <!-- Download PNG -->
-                    <button type="button" class="pin-icon-btn png-btn" onclick="downloadPNG(${n.id})" aria-label="PNG Image" title="PNG Image">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                            <polyline points="21 15 16 10 5 21"></polyline>
-                        </svg>
-                    </button>
-                    <!-- WhatsApp Share -->
-                    <button type="button" class="pin-icon-btn wa-btn" onclick="shareWhatsApp(${n.id})" aria-label="WhatsApp" title="WhatsApp">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-                        </svg>
-                    </button>
-                    <!-- Delete -->
-                    <button type="button" class="pin-icon-btn del-btn" onclick="confirmDelete(${n.id})" aria-label="Delete" title="Delete">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="3 6 5 6 21 6"></polyline>
-                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                            <line x1="10" y1="11" x2="10" y2="17"></line>
-                            <line x1="14" y1="11" x2="14" y2="17"></line>
-                        </svg>
-                    </button>
-                </div>
-                <div class="note-scroll-area">
-                    ${emergencyRibbon}
-                    <div class="note-header">
-                        <div class="note-title">${escapeHtml(n.title)}</div>
-                        <div class="note-date">${dateLabel}</div>
-                    </div>
-                    <div class="note-body">${escapeHtml(n.text)}</div>
-                </div>
-                <div class="note-footer-meta">
-                    ${reminderBadge}
-                </div>
-                <button type="button" class="card-plus-btn" onclick="openModal()" aria-label="New Note">+</button>
-            `;
-
-            slide.appendChild(card);
-            viewport.appendChild(slide);
-
-            const dot = document.createElement('span');
-            dot.className = 'dot-ind' + (index === 0 ? ' active' : '');
-            dot.onclick = () => {
-                viewport.scrollTo({ left: index * viewport.clientWidth, behavior: 'smooth' });
-            };
-            dotsWrap.appendChild(dot);
-        });
-
-        lastActiveSlideIndex = 0;
-        viewport.scrollLeft = 0;
-    }
-
-    function updateActiveDot() {
-        const viewport = document.getElementById('carousel-viewport');
-        const dots = document.querySelectorAll('.dot-ind');
-        if (!viewport || dots.length === 0) return;
-        const idx = Math.round(viewport.scrollLeft / viewport.clientWidth);
-        if (idx !== lastActiveSlideIndex) {
-            lastActiveSlideIndex = idx;
-            playPageFlipSound();
-        }
-        dots.forEach((d, i) => d.classList.toggle('active', i === idx));
-    }
-
-    function copyNote(id) {
-        closeAllPinMenus();
-        const note = getNotes().find(n => n.id === id);
-        if (!note) return;
-        navigator.clipboard.writeText(`${note.title}\n${note.text}`).then(() => {
-            showToast('Copied!');
-        });
-    }
-
-    function confirmDelete(id) {
-        closeAllPinMenus();
-        deleteId = id;
-        document.getElementById('delete-modal').style.display = 'flex';
-    }
-
-    function closeDeleteModal() {
-        document.getElementById('delete-modal').style.display = 'none';
-        deleteId = null;
-    }
-
-    function executeDelete() {
-        if (!deleteId) return;
-        const notes = getNotes().filter(n => n.id !== deleteId);
-        saveNotes(notes);
-        closeDeleteModal();
-        renderNotes();
-        showToast('Deleted!');
-    }
-
-    async function generateNotePNGCanvas(id) {
-        const note = getNotes().find(item => item.id === id);
-        if (!note) return null;
-
-        const cardColor = note.color || '#fef08a';
-        const textColor = getContrastTextColor(cardColor);
-
-        const wrapper = document.createElement('div');
-        wrapper.style.position = 'fixed';
-        wrapper.style.left = '-9999px';
-        wrapper.style.top = '0';
-        wrapper.style.width = '420px';
-        wrapper.style.padding = '24px 18px 18px 18px';
-        wrapper.style.background = '#05080f';
-        document.body.appendChild(wrapper);
-
-        wrapper.innerHTML = `
-            <div style="
-                position: relative;
-                background: ${cardColor};
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 10px 10px 28px 10px;
-                padding: 28px 20px 20px 20px;
-                color: ${textColor};
-                font-family: 'Poppins', 'Noto Sans Malayalam', sans-serif;
-                box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72);
-            ">
-                <div style="
-                    position: absolute;
-                    top: -12px;
-                    left: 50%;
-                    transform: translateX(-50%);
-                    width: 24px;
-                    height: 24px;
-                    border-radius: 50%;
-                    background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 55%, #7f1d1d 100%);
-                    box-shadow: 0 4px 8px rgba(0,0,0,0.65);
-                "></div>
-                ${note.isEmergency ? `<div style="display:inline-block;background:#dc2626;color:#fff;font-size:0.7rem;font-weight:800;padding:3px 10px;border-radius:999px;margin-bottom:8px;">EMERGENCY PRIORITY</div>` : ''}
-                <div style="
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: flex-start;
-                    gap: 10px;
-                    padding-bottom: 10px;
-                    margin-bottom: 12px;
-                    border-bottom: 1.5px dashed ${textColor};
-                ">
-                    <div style="font-size: 1.25rem; font-weight: 800; line-height: 1.3; word-break: break-word;">
-                        ${escapeHtml(note.title)}
-                    </div>
-                    <div style="
-                        font-size: 0.85rem;
-                        font-weight: 700;
-                        padding: 3px 10px;
-                        border-radius: 7px;
-                        background: rgba(0, 0, 0, 0.14);
-                        white-space: nowrap;
-                    ">
-                        ${formatDisplayDate(note.date)}
-                    </div>
-                </div>
-                <div style="
-                    font-size: 1.05rem;
-                    font-weight: 600;
-                    line-height: 1.6;
-                    white-space: pre-wrap;
-                    word-break: break-word;
-                    margin-bottom: 20px;
-                ">${escapeHtml(note.text)}</div>
-                <div style="
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    font-size: 0.78rem;
-                    opacity: 0.75;
-                    border-top: 1px solid rgba(0, 0, 0, 0.15);
-                    padding-top: 8px;
-                    font-weight: 700;
-                ">
-                    <span>DiGi Note</span>
-                    <span>DiGi HuB</span>
-                </div>
-            </div>
-        `;
-
-        const canvas = await html2canvas(wrapper, {
-            scale: 3,
-            useCORS: true,
-            backgroundColor: '#05080f'
-        });
-
-        document.body.removeChild(wrapper);
-        return canvas;
-    }
-
-    async function downloadPNG(id) {
-        closeAllPinMenus();
-        showToast('Generating HD PNG...');
-        const canvas = await generateNotePNGCanvas(id);
-        if (!canvas) return;
-        const link = document.createElement('a');
-        link.download = `DiGi_Note_${id}.png`;
-        link.href = canvas.toDataURL('image/png', 1.0);
-        link.click();
-        showToast('PNG Downloaded!');
-    }
-
-    async function shareWhatsApp(id) {
-        closeAllPinMenus();
-        const note = getNotes().find(n => n.id === id);
-        if (!note) return;
-
-        const defaultWa = JSON.parse(localStorage.getItem(DEFAULT_WA_KEY) || 'null');
-        const targetPhone = sanitizePhone(note.waNumber || (defaultWa && defaultWa.number) || '');
-
-        showToast('Preparing HD PNG...');
-        const canvas = await generateNotePNGCanvas(id);
-        if (!canvas) return;
-
-        canvas.toBlob(async (blob) => {
-            if (!blob) return;
-            const file = new File([blob], `DiGi_Note_${id}.png`, { type: 'image/png' });
-
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                try {
-                    await navigator.share({ files: [file] });
-                    return;
-                } catch (err) {
-                    if (err.name === 'AbortError') return;
-                }
-            }
-
-            const link = document.createElement('a');
-            link.download = `DiGi_Note_${id}.png`;
-            link.href = canvas.toDataURL('image/png', 1.0);
-            link.click();
-
-            if (targetPhone) {
-                showToast('PNG Downloaded — Opening WhatsApp...');
-                window.open(`https://wa.me/${targetPhone}`, '_blank');
-            } else {
-                showToast('HD PNG Downloaded — Attach in WhatsApp');
-            }
-        }, 'image/png', 1.0);
-    }
-
-    function escapeHtml(str) {
-        if (!str) return '';
-        return str.replace(/[&<>"']/g, m => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#039;'
-        })[m]);
-    }
-
-    renderNotes();
+  // Initialize Workspace
+  renderPaperDeck();
+  renderPaperManageList();
+  renderPrinters();
+  renderSheet();
 </script>
-
 </body>
 </html>
