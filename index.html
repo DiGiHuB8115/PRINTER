@@ -976,8 +976,8 @@
             <label>Photo / Print Layout</label>
             <select id="photoCountMode" onchange="onLayoutModeChange()">
               <option value="auto">Plain Paper / Auto Fit</option>
-              <option value="custom_count">Custom Photo Count (Passport Grid)</option>
-              <option value="passport_4">Passport (4 Photos + Studio Card)</option>
+              <option value="custom_count">Custom Photo Count (Grid)</option>
+              <option value="passport_4">Passport (4 Photos Grid)</option>
               <option value="stamp_12">Stamp Size (2.5 x 3.0 cm Grid)</option>
               <option value="id_card">ID Card (Front & Back)</option>
               <option value="1">Full Single Page</option>
@@ -997,7 +997,7 @@
         </div>
 
         <div class="controls-row">
-          <label class="toggle-chip" title="On: Fills/stretches photo to paper | Off: Preserves exact original photo aspect ratio & size without cropping">
+          <label class="toggle-chip" title="On: Fills each grid cell completely | Off: Fits the full photo inside each grid cell (e.g. A5 for 2, A6 for 4) keeping exact photo proportions without cropping">
             <input type="checkbox" id="fitToSheet" checked onchange="renderSheet()">
             📐 Fit to Paper (പേപ്പറിൽ ഫിറ്റ് ആക്കുക)
           </label>
@@ -1553,7 +1553,7 @@
     img.src = tempCanvas.toDataURL('image/png');
   }
 
-  // Fit-to-slot (Cover / Fill)
+  // Fit-to-Paper/Slot ON: Fills the entire cell (Cover)
   function drawSmartPhoto(ctx, img, x, y, w, h, cutLines) {
     if (!img) return;
     ctx.save();
@@ -1614,18 +1614,19 @@
     }
   }
 
-  // Exact Proportional Size (Contain - preserves 100% of photo's exact ratio & edges without any cropping)
+  // Fit-to-Paper OFF (Photo-Fit / Contain): Fits the full photo inside the slot (e.g. A4, A5, A6)
+  // keeping 100% of the photo's original aspect ratio & edges without any cropping!
   function drawExactProportionalPhoto(ctx, img, x, y, maxW, maxH, cutLines) {
     if (!img) return;
     ctx.save();
 
-    const paperIsLandscape = maxW > maxH * 1.05;
-    const paperIsPortrait = maxH > maxW * 1.05;
+    const slotIsLandscape = maxW > maxH * 1.05;
+    const slotIsPortrait = maxH > maxW * 1.05;
     const imgIsPortrait = img.height > img.width * 1.05;
     const imgIsLandscape = img.width > img.height * 1.05;
 
-    // Auto-orient photo to match paper orientation cleanly (e.g. 6x4 landscape photo on 4x6 portrait paper)
-    const shouldRotate = (paperIsLandscape && imgIsPortrait) || (paperIsPortrait && imgIsLandscape);
+    // Auto-orient photo to match slot orientation cleanly (e.g. landscape photo in A5 landscape slot)
+    const shouldRotate = (slotIsLandscape && imgIsPortrait) || (slotIsPortrait && imgIsLandscape);
 
     const effImgW = shouldRotate ? img.height : img.width;
     const effImgH = shouldRotate ? img.width : img.height;
@@ -1698,22 +1699,24 @@
     const edge = 14;
     const gap = 12;
 
-    if (mode === '1' || (mode === 'auto' && count === 1)) {
-      const img = pageImages[0];
+    // Helper: Draws either Fill-to-Slot (fitToSheet=true) or Photo-Fit/Contain-in-Slot (fitToSheet=false)
+    const renderSlot = (img, sx, sy, sw, sh) => {
       if (fitToSheet) {
-        // Fit/Fill entire paper area
-        drawSmartPhoto(ctx, img, edge, edge, canvas.width - edge * 2, canvas.height - edge * 2, cutLines);
+        drawSmartPhoto(ctx, img, sx, sy, sw, sh, cutLines);
       } else {
-        // Exact original photo aspect ratio & full edges inside the paper (e.g. 6x4 stays exact 6x4 without cropping)
-        drawExactProportionalPhoto(ctx, img, edge, edge, canvas.width - edge * 2, canvas.height - edge * 2, cutLines);
+        drawExactProportionalPhoto(ctx, img, sx, sy, sw, sh, cutLines);
       }
+    };
+
+    if (mode === '1' || (mode === 'auto' && count === 1)) {
+      renderSlot(pageImages[0], edge, edge, canvas.width - edge * 2, canvas.height - edge * 2);
     } else if (mode === 'id_card') {
       const cardW = Math.min(canvas.width - edge * 2, 1011);
       const cardH = Math.round(cardW * (54 / 85.6));
       const startX = (canvas.width - cardW) / 2;
-      drawSmartPhoto(ctx, pageImages[0], startX, edge + 20, cardW, cardH, cutLines);
+      renderSlot(pageImages[0], startX, edge + 20, cardW, cardH);
       if (pageImages[1]) {
-        drawSmartPhoto(ctx, pageImages[1], startX, edge + 40 + cardH, cardW, cardH, cutLines);
+        renderSlot(pageImages[1], startX, edge + 40 + cardH, cardW, cardH);
       }
     } else {
       let totalSlots = count;
@@ -1722,61 +1725,51 @@
 
       const slotsToFill = pageImages.length === 1 ? totalSlots : Math.min(totalSlots, pageImages.length);
 
-      if (fitToSheet) {
-        let bestCols = 1;
-        let bestRows = totalSlots;
+      // Proportional Sheet Sub-Division:
+      // 2 photos -> 2 A5-equivalent halves
+      // 3 or 4 photos -> 4 A6-equivalent quarters (2x2)
+      // 5 to 8 photos -> 8 eighths (2x4 or 4x2)
+      let bestCols = 1;
+      let bestRows = totalSlots;
 
-        if (totalSlots === 2) {
-          bestCols = canvas.width > canvas.height ? 2 : 1;
-          bestRows = canvas.width > canvas.height ? 1 : 2;
-        } else if (totalSlots === 3 || totalSlots === 4) {
-          bestCols = 2;
-          bestRows = 2;
-        } else if (totalSlots >= 5 && totalSlots <= 8) {
-          bestCols = canvas.width > canvas.height ? 4 : 2;
-          bestRows = canvas.width > canvas.height ? 2 : 4;
-        } else {
-          let bestScore = Infinity;
-          for (let c = 1; c <= totalSlots; c++) {
-            const r = Math.ceil(totalSlots / c);
-            const cellW = (canvas.width - edge * 2 - gap * (c - 1)) / c;
-            const cellH = (canvas.height - edge * 2 - gap * (r - 1)) / r;
-            const normRatio = Math.min(cellW, cellH) / Math.max(cellW, cellH);
-            const score = Math.abs(normRatio - 0.72) + (c * r - totalSlots) * 0.15;
-            if (score < bestScore) {
-              bestScore = score;
-              bestCols = c;
-              bestRows = r;
-            }
+      if (totalSlots === 1) {
+        bestCols = 1;
+        bestRows = 1;
+      } else if (totalSlots === 2) {
+        bestCols = canvas.width > canvas.height ? 2 : 1;
+        bestRows = canvas.width > canvas.height ? 1 : 2;
+      } else if (totalSlots === 3 || totalSlots === 4) {
+        bestCols = 2;
+        bestRows = 2;
+      } else if (totalSlots >= 5 && totalSlots <= 8) {
+        bestCols = canvas.width > canvas.height ? 4 : 2;
+        bestRows = canvas.width > canvas.height ? 2 : 4;
+      } else {
+        let bestScore = Infinity;
+        for (let c = 1; c <= totalSlots; c++) {
+          const r = Math.ceil(totalSlots / c);
+          const cellW = (canvas.width - edge * 2 - gap * (c - 1)) / c;
+          const cellH = (canvas.height - edge * 2 - gap * (r - 1)) / r;
+          const normRatio = Math.min(cellW, cellH) / Math.max(cellW, cellH);
+          const score = Math.abs(normRatio - 0.72) + (c * r - totalSlots) * 0.15;
+          if (score < bestScore) {
+            bestScore = score;
+            bestCols = c;
+            bestRows = r;
           }
         }
+      }
 
-        const slotW = (canvas.width - edge * 2 - gap * (bestCols - 1)) / bestCols;
-        const slotH = (canvas.height - edge * 2 - gap * (bestRows - 1)) / bestRows;
+      const slotW = (canvas.width - edge * 2 - gap * (bestCols - 1)) / bestCols;
+      const slotH = (canvas.height - edge * 2 - gap * (bestRows - 1)) / bestRows;
 
-        for (let i = 0; i < slotsToFill; i++) {
-          const r = Math.floor(i / bestCols);
-          const c = i % bestCols;
-          const x = edge + c * (slotW + gap);
-          const y = edge + r * (slotH + gap);
-          const img = pageImages.length === 1 ? pageImages[0] : pageImages[i];
-          drawSmartPhoto(ctx, img, x, y, slotW, slotH, cutLines);
-        }
-      } else {
-        // Exact standard passport (3.5 x 4.5 cm) or stamp (2.5 x 3.0 cm) size at 200 DPI
-        const isStamp = mode === 'stamp_12';
-        const photoW = isStamp ? 197 : 276;
-        const photoH = isStamp ? 236 : 354;
-        const cols = Math.max(1, Math.floor((canvas.width - edge * 2 + gap) / (photoW + gap)));
-
-        for (let i = 0; i < slotsToFill; i++) {
-          const r = Math.floor(i / cols);
-          const c = i % cols;
-          const x = edge + c * (photoW + gap);
-          const y = edge + r * (photoH + gap);
-          const img = pageImages.length === 1 ? pageImages[0] : pageImages[i];
-          drawSmartPhoto(ctx, img, x, y, photoW, photoH, cutLines);
-        }
+      for (let i = 0; i < slotsToFill; i++) {
+        const r = Math.floor(i / bestCols);
+        const c = i % bestCols;
+        const x = edge + c * (slotW + gap);
+        const y = edge + r * (slotH + gap);
+        const img = pageImages.length === 1 ? pageImages[0] : pageImages[i];
+        renderSlot(img, x, y, slotW, slotH);
       }
     }
 
