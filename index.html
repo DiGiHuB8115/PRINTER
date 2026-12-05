@@ -12,7 +12,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <!-- Tesseract.js (Loads local file if offline, or CDN if online) -->
   <script src="tesseract.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';"></script>
   <style>
     :root {
@@ -47,7 +46,7 @@
 
     body {
       background-color: var(--bg-color);
-      background-image: 
+      background-image:
         radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.12), transparent 35%),
         radial-gradient(circle at 85% 85%, rgba(59, 130, 246, 0.15), transparent 40%);
       color: var(--text-main);
@@ -64,7 +63,6 @@
       gap: 20px;
     }
 
-    /* Header Bar */
     header {
       background: var(--glass-bg);
       backdrop-filter: blur(16px);
@@ -130,7 +128,7 @@
 
     .brand-title .digi { color: var(--digi-green); }
     .brand-title .hub { color: var(--hub-blue); }
-    
+
     .brand-title .pro {
       font-size: 12px;
       font-weight: 800;
@@ -185,7 +183,6 @@
 
     .theme-btn:active { transform: scale(0.9); }
 
-    /* Main Grid */
     .workspace-grid {
       display: grid;
       grid-template-columns: 420px 1fr;
@@ -237,7 +234,6 @@
       align-items: center;
     }
 
-    /* Single Expandable Glass Selector */
     .paper-selector-wrapper {
       position: relative;
       display: flex;
@@ -331,7 +327,6 @@
       transform: rotate(180deg);
     }
 
-    /* Frameless Large Graphical Icons */
     .icon-dock {
       display: flex;
       justify-content: space-between;
@@ -380,7 +375,6 @@
       letter-spacing: 0.3px;
     }
 
-    /* Interactive Icon Animations */
     .folder-flap {
       transform-origin: bottom center;
       transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -449,7 +443,6 @@
       100% { transform: translateY(18px); opacity: 0; }
     }
 
-    /* Preview Stage */
     .preview-stage {
       background: #0f172a;
       border-radius: 20px;
@@ -522,7 +515,6 @@
       transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* Controls & Options */
     .controls-row {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -591,7 +583,6 @@
     }
     .export-pill:hover { opacity: 0.92; transform: translateY(-2px); }
 
-    /* Bottom Utility Section */
     .bottom-utilities {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -761,7 +752,6 @@
 
     input[type="file"] { display: none; }
 
-    /* Camera & Dialog Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -788,7 +778,6 @@
       margin: 12px 0;
     }
 
-    /* Clean Full-Width Borderless Print Rules */
     @page {
       margin: 0 !important;
     }
@@ -798,7 +787,10 @@
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
+        height: auto !important;
         background: #ffffff !important;
+        background-image: none !important;
+        overflow: visible !important;
       }
       body > *:not(.container) {
         display: none !important;
@@ -816,11 +808,16 @@
       .workspace-grid, .preview-panel {
         display: block !important;
         position: static !important;
+        top: auto !important;
         margin: 0 !important;
         padding: 0 !important;
         background: transparent !important;
+        backdrop-filter: none !important;
         border: none !important;
         box-shadow: none !important;
+      }
+      .preview-panel > div:nth-child(2) {
+        display: none !important;
       }
       #previewStage {
         display: block !important;
@@ -828,9 +825,11 @@
         width: 100% !important;
         max-height: none !important;
         min-height: 0 !important;
+        height: auto !important;
         overflow: visible !important;
         background: transparent !important;
         border: none !important;
+        border-radius: 0 !important;
         padding: 0 !important;
         margin: 0 !important;
       }
@@ -842,6 +841,8 @@
         padding: 0 !important;
         page-break-after: always;
         break-after: page;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
       .sheet-page-wrap:last-child {
         page-break-after: auto;
@@ -865,7 +866,6 @@
 <body>
 
 <div class="container">
-  <!-- Header -->
   <header>
     <div class="brand-group">
       <div class="logo-badge" id="logoBadge" onclick="document.getElementById('logoInput').click()" title="Click to upload your Studio Logo">
@@ -890,9 +890,7 @@
     </div>
   </header>
 
-  <!-- Main Workspace -->
   <div class="workspace-grid">
-    <!-- Left Column: Paper Size, Icons & Layout Controls -->
     <div class="glass-panel controls-panel" style="display: flex; flex-direction: column; gap: 18px;">
       <div>
         <div class="section-label">
@@ -905,9 +903,7 @@
         </div>
       </div>
 
-      <!-- Frameless Large Graphical Icons -->
       <div class="icon-dock" style="margin-top: 4px;">
-        <!-- Folder Icon -->
         <div class="graphic-trigger trigger-folder" onclick="document.getElementById('fileInput').click()" title="Open Image from Folder">
           <svg viewBox="0 0 64 64" fill="none">
             <path d="M6 16C6 12.6863 8.68629 10 12 10H24L30 16H52C55.3137 16 58 18.6863 58 22V48C58 51.3137 55.3137 54 52 54H12C8.68629 54 6 51.3137 6 48V16Z" fill="#D97706"/>
@@ -918,7 +914,6 @@
           <span>Folder</span>
         </div>
 
-        <!-- Camera Icon -->
         <div class="graphic-trigger trigger-camera" onclick="openCamera()" title="Capture via Camera & OCR">
           <svg viewBox="0 0 64 64" fill="none">
             <rect x="6" y="18" width="52" height="34" rx="8" fill="#334155"/>
@@ -935,7 +930,6 @@
           <span>Camera</span>
         </div>
 
-        <!-- Dustbin (Clear) Icon -->
         <div class="graphic-trigger trigger-clear" onclick="clearPhotos()" title="Clear Photos">
           <svg viewBox="0 0 64 64" fill="none">
             <path d="M18 23H46L43 52C42.8 54.2 41 56 38.8 56H25.2C23.2 56 21.2 54.2 21 52L18 23Z" fill="#EF4444"/>
@@ -949,7 +943,6 @@
           <span>Clear</span>
         </div>
 
-        <!-- Color Printer Icon -->
         <div class="graphic-trigger trigger-print" onclick="triggerPrint()" title="Print Now">
           <svg viewBox="0 0 64 64" fill="none">
             <defs>
@@ -985,21 +978,18 @@
       <input type="file" id="fileInput" accept="image/*" multiple onchange="handleFiles(this.files)">
     </div>
 
-    <!-- Right Column: Dedicated Live Sheet Preview, Downloads & Layout Controls -->
     <div class="glass-panel preview-panel" style="display: flex; flex-direction: column; gap: 16px;">
       <div>
         <div class="section-label">
           <span>Live Paper Preview</span>
           <span id="pageCountBadge" style="font-size:12px; font-weight:800; color:var(--digi-green); background:rgba(16,185,129,0.12); padding:2px 10px; border-radius:12px;">A4 • Page 1 of 1</span>
         </div>
-        <!-- Live Multi-Page Canvas Stage -->
         <div class="preview-stage" id="previewStage">
           <div class="sheet-page-wrap">
             <canvas id="sheetCanvas" class="sheet-canvas" width="1654" height="2339"></canvas>
           </div>
         </div>
 
-        <!-- Download Formats -->
         <div class="export-strip" style="margin-top: 14px;">
           <button class="export-pill green" onclick="downloadImage('png')">⬇ PNG</button>
           <button class="export-pill" onclick="downloadImage('jpeg')">⬇ JPG</button>
@@ -1007,7 +997,6 @@
         </div>
       </div>
 
-      <!-- Layout & Photo Count Controls -->
       <div style="border-top: 1px solid var(--glass-border); padding-top: 14px;">
         <div class="section-label"><span>Photo Size & Layout Options</span></div>
         <div class="controls-row">
@@ -1036,7 +1025,7 @@
         </div>
 
         <div class="controls-row">
-          <label class="toggle-chip" title="On: Fills each grid cell completely | Off: Fits the full photo inside each grid cell (e.g. A5 for 2, A6 for 4, 6-grid for 5) keeping exact photo proportions without cropping">
+          <label class="toggle-chip" title="On: Fills each grid cell completely | Off: Fits the full photo inside each grid cell keeping exact photo proportions without cropping">
             <input type="checkbox" id="fitToSheet" checked onchange="renderSheet()">
             📐 Fit to Paper (പേപ്പറിൽ ഫിറ്റ് ആക്കുക)
           </label>
@@ -1057,7 +1046,6 @@
     </div>
   </div>
 
-  <!-- Bottom Section: Printer Defaults & Paper Size Management -->
   <div class="bottom-utilities">
     <div class="glass-panel">
       <div class="section-label">
@@ -1098,7 +1086,6 @@
   </footer>
 </div>
 
-<!-- Camera & OCR Modal -->
 <div class="modal-backdrop" id="cameraModal">
   <div class="modal-card">
     <h3 style="margin-bottom:6px;">DiGi Studio Camera & OCR</h3>
@@ -1118,7 +1105,6 @@
   </div>
 </div>
 
-<!-- Delete Confirmation Modal with 1225 PIN & Yes / No -->
 <div class="modal-backdrop" id="deleteConfirmModal">
   <div class="modal-card" style="max-width: 390px;">
     <h3 style="margin-bottom:8px; color:#f87171;">⚠️ ഡിലീറ്റ് ചെയ്യണോ?</h3>
@@ -1135,7 +1121,6 @@
   </div>
 </div>
 
-<!-- Status Toast Message -->
 <div id="toastMsg" style="position:fixed; bottom:24px; right:24px; background:#10b981; color:#fff; padding:12px 20px; border-radius:12px; font-size:13px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.4); display:none; z-index:1000;"></div>
 
 <script>
@@ -1148,8 +1133,7 @@
   ];
 
   let papers = JSON.parse(localStorage.getItem('digihub_papers_v3')) || defaultPapers;
-  
-  // Ensure A4 is always set as the default paper on startup
+
   const a4Index = papers.findIndex(p => p.id === 'pa4' || p.name.trim().toUpperCase() === 'A4');
   if (a4Index > 0) {
     const a4Paper = papers.splice(a4Index, 1)[0];
@@ -1646,7 +1630,6 @@
     });
   }
 
-  // Fit-to-Paper ON: Fills the entire cell completely (Cover)
   function drawSmartPhoto(ctx, img, x, y, w, h, cutLines) {
     if (!img) return;
     ctx.save();
@@ -1707,7 +1690,6 @@
     }
   }
 
-  // Fit-to-Paper OFF (Photo-Fit): Fits the full photo inside the proportional grid cell
   function drawExactProportionalPhoto(ctx, img, x, y, maxW, maxH, cutLines) {
     if (!img) return;
     ctx.save();
@@ -1999,14 +1981,12 @@
     reader.readAsText(file);
   }
 
-  // Register Service Worker for Offline App Support
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
   }
 
-  // Initialize Workspace
   renderPaperDeck();
   renderPaperManageList();
   renderPrinters();
