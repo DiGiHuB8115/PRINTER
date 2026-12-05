@@ -794,10 +794,10 @@
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
-        height: auto !important;
+        height: 100% !important;
         background: #ffffff !important;
         background-image: none !important;
-        overflow: visible !important;
+        overflow: hidden !important;
       }
 
       body > *:not(#printRoot) {
@@ -806,6 +806,9 @@
 
       #printRoot {
         display: block !important;
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
@@ -816,15 +819,15 @@
         margin: 0 !important;
         padding: 0 !important;
         overflow: hidden !important;
-        page-break-after: always;
-        break-after: page;
-        page-break-inside: avoid;
-        break-inside: avoid;
+        page-break-after: always !important;
+        break-after: page !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
       }
 
       .print-page-box:last-child {
-        page-break-after: auto;
-        break-after: auto;
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
 
       .print-page-box img {
@@ -1940,6 +1943,11 @@
   }
 
   function triggerPrint() {
+    if (uploadedImages.length === 0) {
+      showToast('പ്രിന്റ് ചെയ്യാൻ ഫോട്ടോകളൊന്നും തിരഞ്ഞെടുത്തിട്ടില്ല!', true);
+      return;
+    }
+
     updateDynamicPrintSize();
     const { wMm, hMm } = getActivePaperMm();
     const printRoot = document.getElementById('printRoot');
@@ -1952,7 +1960,7 @@
     if (mode === 'passport_4') perPage = 4;
     if (mode === 'stamp_12' && perPage === 1) perPage = 12;
 
-    const totalPages = uploadedImages.length === 0 ? 1 : Math.ceil(uploadedImages.length / perPage);
+    const totalPages = Math.ceil(uploadedImages.length / perPage);
 
     for (let p = 0; p < totalPages; p++) {
       const tempCanvas = document.createElement('canvas');
@@ -1962,7 +1970,7 @@
       const pageBox = document.createElement('div');
       pageBox.className = 'print-page-box';
       pageBox.style.width = `${wMm}mm`;
-      pageBox.style.height = `${hMm - 0.5}mm`;
+      pageBox.style.height = `${hMm - 1}mm`;
 
       const img = document.createElement('img');
       img.src = tempCanvas.toDataURL('image/png', 1.0);
