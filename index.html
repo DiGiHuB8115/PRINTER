@@ -784,115 +784,54 @@
       margin: 12px 0;
     }
 
-    /* PRINT ENGINE: Exact paper size, zero margin, Page 1 immediate start, full bleed fit */
+    #printRoot {
+      display: none;
+    }
+
+    /* DEDICATED FULL-BLEED PRINT ENGINE: Zero Blank Page 1 & Exact Paper Size */
     @media print {
       html, body {
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
-        min-height: 0 !important;
         height: auto !important;
         background: #ffffff !important;
         background-image: none !important;
         overflow: visible !important;
       }
 
-      body > *:not(.container) {
+      body > *:not(#printRoot) {
         display: none !important;
       }
 
-      .container {
+      #printRoot {
         display: block !important;
         margin: 0 !important;
         padding: 0 !important;
-        max-width: none !important;
         width: 100% !important;
       }
 
-      header,
-      .controls-panel,
-      .bottom-utilities,
-      footer,
-      .section-label,
-      .export-strip,
-      .page-tag,
-      .sheet-trash-btn,
-      .modal-backdrop,
-      #toastMsg {
-        display: none !important;
-      }
-
-      .workspace-grid {
+      .print-page-box {
         display: block !important;
         margin: 0 !important;
         padding: 0 !important;
+        overflow: hidden !important;
+        page-break-after: always;
+        break-after: page;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
 
-      .preview-panel {
-        display: block !important;
-        position: static !important;
-        top: auto !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        background: transparent !important;
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
-        border: none !important;
-        box-shadow: none !important;
+      .print-page-box:last-child {
+        page-break-after: auto;
+        break-after: auto;
       }
 
-      .preview-panel > div:first-child {
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-
-      .preview-panel > div:nth-child(2) {
-        display: none !important;
-      }
-
-      #previewStage {
-        display: block !important;
-        position: static !important;
-        width: 100% !important;
-        min-height: 0 !important;
-        max-height: none !important;
-        height: auto !important;
-        overflow: visible !important;
-        background: transparent !important;
-        border: none !important;
-        border-radius: 0 !important;
-        padding: 0 !important;
-        margin: 0 !important;
-      }
-
-      .sheet-page-wrap {
+      .print-page-box img {
         display: block !important;
         width: 100% !important;
-        max-width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        page-break-before: auto !important;
-        break-before: auto !important;
-        page-break-after: always !important;
-        break-after: page !important;
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
-      }
-
-      .sheet-page-wrap:last-child {
-        page-break-after: auto !important;
-        break-after: auto !important;
-      }
-
-      canvas.sheet-canvas {
-        display: block !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        height: auto !important;
-        max-height: 100vh !important;
+        height: 100% !important;
         object-fit: fill !important;
-        box-shadow: none !important;
-        border-radius: 0 !important;
         margin: 0 !important;
         padding: 0 !important;
       }
@@ -1159,6 +1098,8 @@
 
 <div id="toastMsg" style="position:fixed; bottom:24px; right:24px; background:#10b981; color:#fff; padding:12px 20px; border-radius:12px; font-size:13px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.4); display:none; z-index:1000;"></div>
 
+<div id="printRoot"></div>
+
 <script>
   const defaultPapers = [
     { id: 'pa4', name: 'A4', desc: '210 × 297 mm', w: 1654, h: 2339, color: 'linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(37, 99, 235, 0.45))' },
@@ -1192,9 +1133,9 @@
   let pendingDeleteType = null;
   let pendingPhotoSlice = null;
 
-  function updateDynamicPrintSize() {
+  function getActivePaperMm() {
     const activePaper = papers[0];
-    if (!activePaper) return;
+    if (!activePaper) return { wMm: 210, hMm: 297 };
     let wMm = 210;
     let hMm = 297;
     const match = (activePaper.desc || '').match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/i);
@@ -1208,7 +1149,11 @@
       wMm = +(activePaper.w / 7.874).toFixed(1);
       hMm = +(activePaper.h / 7.874).toFixed(1);
     }
+    return { wMm, hMm };
+  }
 
+  function updateDynamicPrintSize() {
+    const { wMm, hMm } = getActivePaperMm();
     const styleEl = document.getElementById('dynamicPageRule');
     if (styleEl) {
       styleEl.textContent = `@page { size: ${wMm}mm ${hMm}mm; margin: 0mm !important; }`;
@@ -1573,6 +1518,8 @@
   function clearPhotos() {
     uploadedImages = [];
     document.getElementById('fileInput').value = '';
+    const printRoot = document.getElementById('printRoot');
+    if (printRoot) printRoot.innerHTML = '';
     renderSheet();
   }
 
@@ -1943,17 +1890,12 @@
       canvas.className = 'sheet-canvas';
       if (p === 0) canvas.id = 'sheetCanvas';
 
-      if (!isExport) {
-        const activePaper = papers[0];
-        const maxRefHeight = 3308;
-        const scaleFactor = Math.min(1, Math.max(0.32, activePaper.h / maxRefHeight));
-        const visualHeightVh = Math.round(68 * scaleFactor);
-        canvas.style.height = `${visualHeightVh}vh`;
-        canvas.style.width = 'auto';
-      } else {
-        canvas.style.width = '100%';
-        canvas.style.height = 'auto';
-      }
+      const activePaper = papers[0];
+      const maxRefHeight = 3308;
+      const scaleFactor = Math.min(1, Math.max(0.32, activePaper.h / maxRefHeight));
+      const visualHeightVh = Math.round(68 * scaleFactor);
+      canvas.style.height = `${visualHeightVh}vh`;
+      canvas.style.width = 'auto';
 
       const slice = uploadedImages.slice(p * perPage, (p + 1) * perPage);
       drawSinglePage(canvas, slice, isExport);
@@ -1999,14 +1941,41 @@
 
   function triggerPrint() {
     updateDynamicPrintSize();
-    renderSheet(true);
-    requestAnimationFrame(() => {
-      setTimeout(() => {
-        window.print();
-        clearPhotos();
-        showToast('Printed & Sheet Cleared!');
-      }, 250);
-    });
+    const { wMm, hMm } = getActivePaperMm();
+    const printRoot = document.getElementById('printRoot');
+    printRoot.innerHTML = '';
+
+    const mode = document.getElementById('photoCountMode').value;
+    let perPage = Math.max(1, parseInt(document.getElementById('customPhotoCount').value) || 1);
+    if (mode === '1') perPage = 1;
+    if (mode === 'id_card') perPage = 2;
+    if (mode === 'passport_4') perPage = 4;
+    if (mode === 'stamp_12' && perPage === 1) perPage = 12;
+
+    const totalPages = uploadedImages.length === 0 ? 1 : Math.ceil(uploadedImages.length / perPage);
+
+    for (let p = 0; p < totalPages; p++) {
+      const tempCanvas = document.createElement('canvas');
+      const slice = uploadedImages.slice(p * perPage, (p + 1) * perPage);
+      drawSinglePage(tempCanvas, slice, true);
+
+      const pageBox = document.createElement('div');
+      pageBox.className = 'print-page-box';
+      pageBox.style.width = `${wMm}mm`;
+      pageBox.style.height = `${hMm - 0.5}mm`;
+
+      const img = document.createElement('img');
+      img.src = tempCanvas.toDataURL('image/png', 1.0);
+      pageBox.appendChild(img);
+      printRoot.appendChild(pageBox);
+    }
+
+    setTimeout(() => {
+      window.print();
+      printRoot.innerHTML = '';
+      clearPhotos();
+      showToast('Printed & Sheet Cleared!');
+    }, 300);
   }
 
   function saveState() {
