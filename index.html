@@ -807,7 +807,6 @@
 
       #printRoot {
         display: block !important;
-        position: static !important;
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
@@ -815,6 +814,7 @@
 
       .print-page-box {
         display: block !important;
+        box-sizing: border-box !important;
         margin: 0 !important;
         padding: 0 !important;
         overflow: hidden !important;
@@ -838,6 +838,7 @@
         object-fit: fill !important;
         margin: 0 !important;
         padding: 0 !important;
+        border: none !important;
       }
     }
   </style>
@@ -1965,10 +1966,13 @@
     let loadedCount = 0;
 
     const executePrint = () => {
+      window.onafterprint = () => {
+        printRoot.innerHTML = '';
+        clearPhotos();
+        showToast('Printed & Sheet Cleared!');
+        window.onafterprint = null;
+      };
       window.print();
-      printRoot.innerHTML = '';
-      clearPhotos();
-      showToast('Printed & Sheet Cleared!');
     };
 
     for (let p = 0; p < totalPages; p++) {
@@ -1985,7 +1989,7 @@
       img.onload = () => {
         loadedCount++;
         if (loadedCount === totalPages) {
-          setTimeout(executePrint, 100);
+          setTimeout(executePrint, 120);
         }
       };
       img.src = tempCanvas.toDataURL('image/png', 1.0);
