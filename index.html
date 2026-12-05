@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="tesseract.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';"></script>
+  <script src="jspdf.umd.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';"></script>
   <style id="dynamicPageRule">
     @page {
       size: 210mm 297mm;
@@ -784,11 +785,11 @@
       margin: 12px 0;
     }
 
-    #printRoot {
+    #printRoot, #pdfPrintFrame {
       display: none;
     }
 
-    /* DEDICATED FULL-BLEED PRINT ENGINE: Zero Blank Page 1 & Exact Full-Page Fit */
+    /* DEDICATED FULL-BLEED FALLBACK PRINT ENGINE: Zero Blank Page 1 & Exact Full-Page Fit */
     @media print {
       html, body {
         margin: 0 !important;
@@ -923,7 +924,7 @@
           <span>Clear</span>
         </div>
 
-        <div class="graphic-trigger trigger-print" onclick="triggerPrint()" title="Print Now">
+        <div class="graphic-trigger trigger-print" onclick="triggerPrint()" title="Print via Direct PDF Stream">
           <svg viewBox="0 0 64 64" fill="none">
             <defs>
               <clipPath id="topTrayClip">
@@ -1104,6 +1105,7 @@
 <div id="toastMsg" style="position:fixed; bottom:24px; right:24px; background:#10b981; color:#fff; padding:12px 20px; border-radius:12px; font-size:13px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.4); display:none; z-index:1000;"></div>
 
 <div id="printRoot"></div>
+<iframe id="pdfPrintFrame" title="PDF Print Stream"></iframe>
 
 <script>
   const defaultPapers = [
@@ -1137,6 +1139,7 @@
   let pendingDeleteIdx = null;
   let pendingDeleteType = null;
   let pendingPhotoSlice = null;
+  let activePdfBlobUrl = null;
 
   function getActivePaperMm() {
     const activePaper = papers[0];
@@ -1525,6 +1528,12 @@
     document.getElementById('fileInput').value = '';
     const printRoot = document.getElementById('printRoot');
     if (printRoot) printRoot.innerHTML = '';
+    if (activePdfBlobUrl) {
+      URL.revokeObjectURL(activePdfBlobUrl);
+      activePdfBlobUrl = null;
+    }
+    const frame = document.getElementById('pdfPrintFrame');
+    if (frame) frame.src = 'about:blank';
     renderSheet();
   }
 
@@ -1944,6 +1953,7 @@
     showToast(canvases.length > 1 ? `Downloaded ${canvases.length} Pages (${format.toUpperCase()})!` : `Downloaded ${format.toUpperCase()}!`);
   }
 
+  /* DIRECT IN-MEMORY PDF STREAM TO PRINTER (NO FILE DOWNLOAD) */
   function triggerPrint() {
     if (uploadedImages.length === 0) {
       showToast('പ്രിന്റ് ചെയ്യാൻ ഫോട്ടോകളൊന്നും തിരഞ്ഞെടുത്തിട്ടില്ല!', true);
@@ -1952,8 +1962,6 @@
 
     updateDynamicPrintSize();
     const { wMm, hMm } = getActivePaperMm();
-    const printRoot = document.getElementById('printRoot');
-    printRoot.innerHTML = '';
 
     const mode = document.getElementById('photoCountMode').value;
     let perPage = Math.max(1, parseInt(document.getElementById('customPhotoCount').value) || 1);
@@ -1963,6 +1971,75 @@
     if (mode === 'stamp_12' && perPage === 1) perPage = 12;
 
     const totalPages = Math.ceil(uploadedImages.length / perPage);
+
+    // Primary Engine: Generate Exact-Size PDF Blob Stream and Send Directly to Printer
+    if (window.jspdf && window.jspdf.jsPDF) {
+      try {
+        const { jsPDF } = window.jspdf;
+        const orientation = wMm > hMm ? 'l' : 'p';
+        const doc = new jsPDF({
+          orientation: orientation,
+          unit: 'mm',
+          format: [wMm, hMm],
+          compress: true
+        });
+
+        for (let p = 0; p < totalPages; p++) {
+          if (p > 0) doc.addPage([wMm, hMm], orientation);
+          const tempCanvas = document.createElement('canvas');
+          const slice = uploadedImages.slice(p * perPage, (p + 1) * perPage);
+          drawSinglePage(tempCanvas, slice, true);
+          const imgData = tempCanvas.toDataURL('image/jpeg', 0.98);
+          doc.addImage(imgData, 'JPEG', 0, 0, wMm, hMm, undefined, 'FAST');
+        }
+
+        if (activePdfBlobUrl) {
+          URL.revokeObjectURL(activePdfBlobUrl);
+          activePdfBlobUrl = null;
+        }
+
+        const pdfBlob = doc.output('blob');
+        activePdfBlobUrl = URL.createObjectURL(pdfBlob);
+
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        if (isMobile) {
+          const pdfWin = window.open(activePdfBlobUrl, '_blank');
+          if (!pdfWin) {
+            fallbackDomPrint(wMm, hMm, perPage, totalPages);
+          } else {
+            showToast('PDF Print Stream Ready!');
+          }
+          return;
+        }
+
+        const frame = document.getElementById('pdfPrintFrame');
+        frame.onload = () => {
+          setTimeout(() => {
+            try {
+              frame.contentWindow.focus();
+              frame.contentWindow.onafterprint = () => {
+                clearPhotos();
+                showToast('PDF Printed & Sheet Cleared!');
+              };
+              frame.contentWindow.print();
+            } catch (err) {
+              fallbackDomPrint(wMm, hMm, perPage, totalPages);
+            }
+          }, 250);
+        };
+        frame.src = activePdfBlobUrl;
+        return;
+      } catch (e) {
+        // Proceed to dedicated full-bleed fallback if PDF stream is blocked
+      }
+    }
+
+    fallbackDomPrint(wMm, hMm, perPage, totalPages);
+  }
+
+  function fallbackDomPrint(wMm, hMm, perPage, totalPages) {
+    const printRoot = document.getElementById('printRoot');
+    printRoot.innerHTML = '';
     let loadedCount = 0;
 
     const executePrint = () => {
