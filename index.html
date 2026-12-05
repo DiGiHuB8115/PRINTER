@@ -788,39 +788,76 @@
       margin: 12px 0;
     }
 
+    /* Clean Full-Width Borderless Print Rules */
+    @page {
+      margin: 0 !important;
+    }
+
     @media print {
-      body * { visibility: hidden; }
-      #previewStage, #previewStage * { visibility: visible; }
-      #previewStage {
-        position: fixed;
-        left: 0;
-        top: 0;
-        width: 100%;
-        max-height: none;
-        overflow: visible;
-        background: transparent;
-        border: none;
-        padding: 0;
-        gap: 0;
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        background: #ffffff !important;
       }
-      .page-tag { display: none !important; }
-      .sheet-trash-btn { display: none !important; }
+      body > *:not(.container) {
+        display: none !important;
+      }
+      .container {
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+        width: 100% !important;
+        display: block !important;
+      }
+      header, .controls-panel, .bottom-utilities, footer, .section-label, .export-strip, .page-tag, .sheet-trash-btn, .modal-backdrop, #toastMsg {
+        display: none !important;
+      }
+      .workspace-grid, .preview-panel {
+        display: block !important;
+        position: static !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      #previewStage {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
       .sheet-page-wrap {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
         page-break-after: always;
         break-after: page;
-        margin: 0;
-        padding: 0;
       }
       .sheet-page-wrap:last-child {
         page-break-after: auto;
         break-after: auto;
       }
       canvas.sheet-canvas {
-        width: 100%;
-        max-height: none;
-        height: auto;
-        box-shadow: none;
-        border-radius: 0;
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        max-height: 100vh !important;
+        object-fit: contain !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
       }
     }
   </style>
@@ -1914,11 +1951,13 @@
 
   function triggerPrint() {
     renderSheet(true);
-    setTimeout(() => {
-      window.print();
-      clearPhotos();
-      showToast('Printed & Sheet Cleared!');
-    }, 150);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        window.print();
+        clearPhotos();
+        showToast('Printed & Sheet Cleared!');
+      }, 250);
+    });
   }
 
   function saveState() {
