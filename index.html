@@ -12,6 +12,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tesseract.js (Loads local file if offline, or CDN if online) -->
+  <script src="tesseract.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';"></script>
   <style>
     :root {
       --bg-color: #0b1120;
@@ -536,7 +538,7 @@
       font-weight: 600;
     }
 
-    select, input[type="text"], input[type="number"], input[type="password"] {
+    select, input[type="text"], input[type="number"], input[type="password"], textarea {
       width: 100%;
       padding: 11px 12px;
       border-radius: 12px;
@@ -880,7 +882,7 @@
         </div>
 
         <!-- Camera Icon -->
-        <div class="graphic-trigger trigger-camera" onclick="openCamera()" title="Capture via Camera">
+        <div class="graphic-trigger trigger-camera" onclick="openCamera()" title="Capture via Camera & OCR">
           <svg viewBox="0 0 64 64" fill="none">
             <rect x="6" y="18" width="52" height="34" rx="8" fill="#334155"/>
             <path d="M22 12H42L46 18H18L22 12Z" fill="#475569"/>
@@ -1059,14 +1061,22 @@
   </footer>
 </div>
 
-<!-- Camera Modal -->
+<!-- Camera & OCR Modal -->
 <div class="modal-backdrop" id="cameraModal">
   <div class="modal-card">
-    <h3 style="margin-bottom:6px;">DiGi Studio Camera</h3>
+    <h3 style="margin-bottom:6px;">DiGi Studio Camera & OCR</h3>
     <video id="cameraFeed" autoplay playsinline></video>
-    <div style="display:flex; gap:10px; justify-content:center;">
-      <button class="export-pill green" onclick="captureSnap()">📸 Capture Photo</button>
-      <button class="export-pill" style="background:#475569;" onclick="closeCamera()">Close</button>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <button class="export-pill green" style="min-width:120px; padding:12px 14px; font-size:13px;" onclick="captureSnap()">📸 Capture Photo</button>
+      <button class="export-pill" style="min-width:120px; padding:12px 14px; font-size:13px;" onclick="scanCameraOCR()">🔍 Scan Text (OCR)</button>
+      <button class="export-pill" style="background:#475569; min-width:90px; padding:12px 14px; font-size:13px;" onclick="closeCamera()">Close</button>
+    </div>
+    <div id="ocrResultBox" style="display:none; margin-top:12px; text-align:left;">
+      <div id="ocrStatusLabel" style="font-size:12px; font-weight:600; color:var(--digi-green); margin-bottom:6px;">Scanning...</div>
+      <textarea id="ocrOutputText" rows="4" placeholder="Extracted text will appear here..."></textarea>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="mini-btn" style="flex:1; background:var(--digi-green);" onclick="copyOCRText()">📋 Copy Text</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1516,6 +1526,8 @@
   function openCamera() {
     const modal = document.getElementById('cameraModal');
     const video = document.getElementById('cameraFeed');
+    const ocrBox = document.getElementById('ocrResultBox');
+    if (ocrBox) ocrBox.style.display = 'none';
     modal.style.display = 'flex';
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
       .then(stream => {
@@ -1551,6 +1563,50 @@
       showToast('Photo Captured!');
     };
     img.src = tempCanvas.toDataURL('image/png');
+  }
+
+  async function scanCameraOCR() {
+    const video = document.getElementById('cameraFeed');
+    const ocrBox = document.getElementById('ocrResultBox');
+    const statusEl = document.getElementById('ocrStatusLabel');
+    const outEl = document.getElementById('ocrOutputText');
+
+    if (!video || !video.videoWidth) {
+      showToast('Camera not ready yet.', true);
+      return;
+    }
+    if (typeof Tesseract === 'undefined') {
+      showToast('OCR library not loaded. Check connection or local tesseract.min.js.', true);
+      return;
+    }
+
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = video.videoWidth;
+    tempCanvas.height = video.videoHeight;
+    tempCanvas.getContext('2d').drawImage(video, 0, 0);
+
+    ocrBox.style.display = 'block';
+    statusEl.textContent = 'Scanning text (OCR)... Please wait.';
+    outEl.value = '';
+
+    try {
+      const worker = await Tesseract.createWorker('eng');
+      const ret = await worker.recognize(tempCanvas.toDataURL('image/png'));
+      outEl.value = (ret.data.text || '').trim() || 'No text detected.';
+      statusEl.textContent = 'OCR Scan Complete!';
+      await worker.terminate();
+    } catch (err) {
+      statusEl.textContent = 'OCR Error: ' + (err.message || 'Failed');
+      showToast('OCR failed.', true);
+    }
+  }
+
+  function copyOCRText() {
+    const outEl = document.getElementById('ocrOutputText');
+    if (!outEl || !outEl.value.trim()) return;
+    navigator.clipboard.writeText(outEl.value).then(() => {
+      showToast('OCR Text Copied!');
+    });
   }
 
   // Fit-to-Paper ON: Fills the entire cell completely (Cover)
@@ -1615,7 +1671,6 @@
   }
 
   // Fit-to-Paper OFF (Photo-Fit): Fits the full photo inside the proportional grid cell
-  // (e.g., A5 for 2, A6 for 3/4, 6-grid for 5/6) keeping 100% of the photo's original proportions without cropping!
   function drawExactProportionalPhoto(ctx, img, x, y, maxW, maxH, cutLines) {
     if (!img) return;
     ctx.save();
@@ -1625,7 +1680,6 @@
     const imgIsPortrait = img.height > img.width * 1.05;
     const imgIsLandscape = img.width > img.height * 1.05;
 
-    // Auto-orient photo to match the grid cell orientation cleanly (e.g., landscape photo inside A5 landscape half)
     const shouldRotate = (slotIsLandscape && imgIsPortrait) || (slotIsPortrait && imgIsLandscape);
 
     const effImgW = shouldRotate ? img.height : img.width;
@@ -1699,7 +1753,6 @@
     const edge = 14;
     const gap = 12;
 
-    // Fit to Paper ON -> Fill entire grid cell | Fit to Paper OFF -> Photo-Fit inside grid cell (preserving photo proportions)
     const renderSlot = (img, sx, sy, sw, sh) => {
       if (fitToSheet) {
         drawSmartPhoto(ctx, img, sx, sy, sw, sh, cutLines);
@@ -1725,12 +1778,6 @@
 
       const slotsToFill = pageImages.length === 1 ? totalSlots : Math.min(totalSlots, pageImages.length);
 
-      // Proportional Sheet Grid Sub-Division for ANY Paper Size:
-      // 1 -> 1 full sheet
-      // 2 -> 2 equal halves (e.g. A5 on A4)
-      // 3 or 4 -> 4 equal quarters (2x2, e.g. A6 on A4, leaving 4th empty if 3)
-      // 5 or 6 -> 6 equal cells (2x3 or 3x2, leaving 6th empty if 5)
-      // 7 or 8 -> 8 equal cells (2x4 or 4x2)
       let bestCols = 1;
       let bestRows = totalSlots;
 
@@ -1911,6 +1958,13 @@
       }
     };
     reader.readAsText(file);
+  }
+
+  // Register Service Worker for Offline App Support
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
   }
 
   // Initialize Workspace
