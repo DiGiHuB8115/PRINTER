@@ -788,16 +788,17 @@
       display: none;
     }
 
-    /* DEDICATED FULL-BLEED PRINT ENGINE: Zero Blank Page 1 & Exact Paper Size */
+    /* DEDICATED FULL-BLEED PRINT ENGINE: Zero Blank Page 1 & Exact Full-Page Fit */
     @media print {
       html, body {
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
-        height: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
         background: #ffffff !important;
         background-image: none !important;
-        overflow: hidden !important;
+        overflow: visible !important;
       }
 
       body > *:not(#printRoot) {
@@ -806,9 +807,7 @@
 
       #printRoot {
         display: block !important;
-        position: absolute !important;
-        top: 0 !important;
-        left: 0 !important;
+        position: static !important;
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
@@ -819,6 +818,8 @@
         margin: 0 !important;
         padding: 0 !important;
         overflow: hidden !important;
+        page-break-before: auto !important;
+        break-before: auto !important;
         page-break-after: always !important;
         break-after: page !important;
         page-break-inside: avoid !important;
@@ -826,8 +827,8 @@
       }
 
       .print-page-box:last-child {
-        page-break-after: auto !important;
-        break-after: auto !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
       }
 
       .print-page-box img {
@@ -1961,6 +1962,14 @@
     if (mode === 'stamp_12' && perPage === 1) perPage = 12;
 
     const totalPages = Math.ceil(uploadedImages.length / perPage);
+    let loadedCount = 0;
+
+    const executePrint = () => {
+      window.print();
+      printRoot.innerHTML = '';
+      clearPhotos();
+      showToast('Printed & Sheet Cleared!');
+    };
 
     for (let p = 0; p < totalPages; p++) {
       const tempCanvas = document.createElement('canvas');
@@ -1970,20 +1979,19 @@
       const pageBox = document.createElement('div');
       pageBox.className = 'print-page-box';
       pageBox.style.width = `${wMm}mm`;
-      pageBox.style.height = `${hMm - 1}mm`;
+      pageBox.style.height = `${hMm}mm`;
 
       const img = document.createElement('img');
+      img.onload = () => {
+        loadedCount++;
+        if (loadedCount === totalPages) {
+          setTimeout(executePrint, 100);
+        }
+      };
       img.src = tempCanvas.toDataURL('image/png', 1.0);
       pageBox.appendChild(img);
       printRoot.appendChild(pageBox);
     }
-
-    setTimeout(() => {
-      window.print();
-      printRoot.innerHTML = '';
-      clearPhotos();
-      showToast('Printed & Sheet Cleared!');
-    }, 300);
   }
 
   function saveState() {
