@@ -14,12 +14,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="tesseract.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';"></script>
   <script src="jspdf.umd.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';"></script>
-  <style id="dynamicPageRule">
-    @page {
-      size: 210mm 297mm;
-      margin: 0mm !important;
-    }
-  </style>
   <style>
     :root {
       --bg-color: #0b1120;
@@ -516,7 +510,7 @@
 
     canvas.sheet-canvas {
       max-width: 100%;
-      background: #ffffff;
+      background: #ffffff !important;
       box-shadow: 0 12px 40px rgba(0,0,0,0.65);
       border-radius: 4px;
       transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
@@ -784,84 +778,6 @@
       background: #000;
       margin: 12px 0;
     }
-
-    /* FIXED: Hidden iframe uses visibility:hidden instead of display:none to prevent Blank Page 1 in Chrome/Edge */
-    #printRoot {
-      display: none;
-    }
-
-    #pdfPrintFrame {
-      position: fixed;
-      right: 0;
-      bottom: 0;
-      width: 1px;
-      height: 1px;
-      border: 0;
-      opacity: 0;
-      pointer-events: none;
-      visibility: hidden;
-    }
-
-    /* FIXED: Exact 100vw / 100vh Print Layout without Sub-Pixel Overflow (Zero Blank Page 1) */
-    @media print {
-      @page {
-        margin: 0 !important;
-      }
-
-      html, body {
-        margin: 0 !important;
-        padding: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        background: #ffffff !important;
-        background-image: none !important;
-      }
-
-      body > *:not(#printRoot) {
-        display: none !important;
-      }
-
-      #printRoot {
-        display: block !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        width: 100% !important;
-      }
-
-      .print-page-box {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        box-sizing: border-box !important;
-        width: 100vw !important;
-        height: 99.6vh !important; /* Prevents sub-pixel overflow onto a blank first page */
-        margin: 0 !important;
-        padding: 0 !important;
-        overflow: hidden !important;
-        background: #ffffff !important;
-        page-break-before: avoid !important;
-        break-before: avoid !important;
-        page-break-after: always !important;
-        break-after: page !important;
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
-      }
-
-      .print-page-box:last-child {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
-      }
-
-      .print-page-box img {
-        display: block !important;
-        width: 100% !important;
-        height: 100% !important;
-        object-fit: contain !important; /* Matches exact preview aspect ratio without stretching */
-        margin: 0 !important;
-        padding: 0 !important;
-        border: none !important;
-      }
-    }
   </style>
 </head>
 <body>
@@ -1124,9 +1040,6 @@
 
 <div id="toastMsg" style="position:fixed; bottom:24px; right:24px; background:#10b981; color:#fff; padding:12px 20px; border-radius:12px; font-size:13px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.4); display:none; z-index:1000;"></div>
 
-<div id="printRoot"></div>
-<iframe id="pdfPrintFrame" title="PDF Print Stream"></iframe>
-
 <script>
   const defaultPapers = [
     { id: 'pa4', name: 'A4', desc: '210 × 297 mm', w: 1654, h: 2339, color: 'linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(37, 99, 235, 0.45))' },
@@ -1159,7 +1072,6 @@
   let pendingDeleteIdx = null;
   let pendingDeleteType = null;
   let pendingPhotoSlice = null;
-  let activePdfBlobUrl = null;
 
   function getActivePaperMm() {
     const activePaper = papers[0];
@@ -1178,14 +1090,6 @@
       hMm = +(activePaper.h / 7.874).toFixed(1);
     }
     return { wMm, hMm };
-  }
-
-  function updateDynamicPrintSize() {
-    const { wMm, hMm } = getActivePaperMm();
-    const styleEl = document.getElementById('dynamicPageRule');
-    if (styleEl) {
-      styleEl.textContent = `@page { size: ${wMm}mm ${hMm}mm; margin: 0mm !important; }`;
-    }
   }
 
   function showToast(msg, isError = false) {
@@ -1258,7 +1162,6 @@
   }
 
   function renderPaperDeck() {
-    updateDynamicPrintSize();
     const activeSlot = document.getElementById('activePaperSlot');
     const list = document.getElementById('paperDropdownList');
     activeSlot.innerHTML = '';
@@ -1546,14 +1449,6 @@
   function clearPhotos() {
     uploadedImages = [];
     document.getElementById('fileInput').value = '';
-    const printRoot = document.getElementById('printRoot');
-    if (printRoot) printRoot.innerHTML = '';
-    if (activePdfBlobUrl) {
-      URL.revokeObjectURL(activePdfBlobUrl);
-      activePdfBlobUrl = null;
-    }
-    const frame = document.getElementById('pdfPrintFrame');
-    if (frame) frame.src = 'about:blank';
     renderSheet();
   }
 
@@ -1772,14 +1667,15 @@
     }
   }
 
-  /* FIXED: Identical margin (edge = 14) used in both Live Preview and Print Export so dimensions match 1:1 */
+  /* FIXED: Guaranteed Pure White Background (#ffffff) - Zero Black Background on PNG/Transparent Images */
   function drawSinglePage(canvas, pageImages, isExport) {
     const activePaper = papers[0];
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
 
     canvas.width = activePaper.w;
     canvas.height = activePaper.h;
 
+    ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -1811,7 +1707,7 @@
       ctx.filter = 'contrast(1.06) saturate(1.08) brightness(1.03)';
     }
 
-    const edge = 14; // Unified edge margin so Preview == Print Output
+    const edge = 14;
     const gap = 12;
 
     const renderSlot = (img, sx, sy, sw, sh) => {
@@ -1887,10 +1783,16 @@
     }
 
     ctx.restore();
+
+    // Force solid white behind any transparent areas so JPEG/PDF never turns black
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
   }
 
   function renderSheet(isExport = false) {
-    updateDynamicPrintSize();
     const stage = document.getElementById('previewStage');
     const badge = document.getElementById('pageCountBadge');
     if (!stage) return;
@@ -1999,8 +1901,8 @@
       const tempCanvas = document.createElement('canvas');
       const slice = uploadedImages.slice(p * perPage, (p + 1) * perPage);
       drawSinglePage(tempCanvas, slice, true);
-      const imgData = tempCanvas.toDataURL('image/jpeg', 0.98);
-      doc.addImage(imgData, 'JPEG', 0, 0, wMm, hMm, undefined, 'FAST');
+      const imgData = tempCanvas.toDataURL('image/png');
+      doc.addImage(imgData, 'PNG', 0, 0, wMm, hMm, undefined, 'FAST');
     }
     return doc;
   }
@@ -2020,16 +1922,14 @@
     showToast('Exact Size PDF Saved!');
   }
 
-  /* FIXED: Zero Blank Page 1 & Exact Scale Print Engine */
+  /* FIXED: Dedicated Clean Print Window - Zero Blank First Page, 100% Exact Paper Size, Pure White BG */
   function triggerPrint() {
     if (uploadedImages.length === 0) {
       showToast('പ്രിന്റ് ചെയ്യാൻ ഫോട്ടോകളൊന്നും തിരഞ്ഞെടുത്തിട്ടില്ല!', true);
       return;
     }
 
-    updateDynamicPrintSize();
     const { wMm, hMm } = getActivePaperMm();
-
     const mode = document.getElementById('photoCountMode').value;
     let perPage = Math.max(1, parseInt(document.getElementById('customPhotoCount').value) || 1);
     if (mode === '1') perPage = 1;
@@ -2038,89 +1938,87 @@
     if (mode === 'stamp_12' && perPage === 1) perPage = 12;
 
     const totalPages = Math.ceil(uploadedImages.length / perPage);
-
-    // Primary: Direct Exact-Millimeter PDF Stream (Guaranteed 0 Blank Pages & 100% Exact Dimensions)
-    const doc = buildExactPdfDoc();
-    if (doc) {
-      try {
-        if (activePdfBlobUrl) {
-          URL.revokeObjectURL(activePdfBlobUrl);
-          activePdfBlobUrl = null;
-        }
-        const pdfBlob = doc.output('blob');
-        activePdfBlobUrl = URL.createObjectURL(pdfBlob);
-
-        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-        if (isMobile) {
-          const pdfWin = window.open(activePdfBlobUrl, '_blank');
-          if (!pdfWin) {
-            fallbackDomPrint(perPage, totalPages);
-          } else {
-            showToast('PDF Print Ready!');
-          }
-          return;
-        }
-
-        const frame = document.getElementById('pdfPrintFrame');
-        frame.onload = () => {
-          setTimeout(() => {
-            try {
-              frame.contentWindow.focus();
-              frame.contentWindow.onafterprint = () => {
-                clearPhotos();
-                showToast('Printed Successfully!');
-              };
-              frame.contentWindow.print();
-            } catch (err) {
-              fallbackDomPrint(perPage, totalPages);
-            }
-          }, 300);
-        };
-        frame.src = activePdfBlobUrl;
-        return;
-      } catch (e) {
-        // Fallback to DOM print if blocked
-      }
-    }
-
-    fallbackDomPrint(perPage, totalPages);
-  }
-
-  /* FIXED: Fallback DOM Print without Sub-Pixel Overflow (Prevents Blank Page 1) */
-  function fallbackDomPrint(perPage, totalPages) {
-    const printRoot = document.getElementById('printRoot');
-    printRoot.innerHTML = '';
-    let loadedCount = 0;
-
-    const executePrint = () => {
-      window.onafterprint = () => {
-        printRoot.innerHTML = '';
-        clearPhotos();
-        showToast('Printed & Sheet Cleared!');
-        window.onafterprint = null;
-      };
-      window.print();
-    };
+    const pageDataUrls = [];
 
     for (let p = 0; p < totalPages; p++) {
       const tempCanvas = document.createElement('canvas');
       const slice = uploadedImages.slice(p * perPage, (p + 1) * perPage);
       drawSinglePage(tempCanvas, slice, true);
-
-      const pageBox = document.createElement('div');
-      pageBox.className = 'print-page-box';
-
-      const img = document.createElement('img');
-      img.onload = () => {
-        loadedCount++;
-        if (loadedCount === totalPages) {
-          setTimeout(executePrint, 150);
-        }
-      };
-      img.src = tempCanvas.toDataURL('image/png', 1.0);
-      pageBox.appendChild(img);
-      printRoot.appendChild(pageBox);
+      pageDataUrls.push(tempCanvas.toDataURL('image/png'));
     }
+
+    const printWin = window.open('', '_blank', 'width=900,height=1100');
+    if (!printWin) {
+      showToast('Pop-up block ഒഴിവാക്കുക! (Allow Pop-ups for Printing)', true);
+      return;
+    }
+
+    const pagesHtml = pageDataUrls.map((url, idx) => `
+      <div class="sheet" style="${idx < pageDataUrls.length - 1 ? 'page-break-after: always; break-after: page;' : ''}">
+        <img src="${url}" alt="Print Sheet ${idx + 1}" />
+      </div>
+    `).join('');
+
+    printWin.document.open();
+    printWin.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>DiGiHUB Print - ${papers[0].name}</title>
+  <style>
+    @page {
+      size: ${wMm}mm ${hMm}mm;
+      margin: 0mm !important;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: ${wMm}mm;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #ffffff !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .sheet {
+      width: ${wMm}mm;
+      height: ${hMm}mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff !important;
+      overflow: hidden;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .sheet img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #ffffff !important;
+    }
+  </style>
+</head>
+<body>
+  ${pagesHtml}
+  <script>
+    window.onload = function() {
+      setTimeout(function() {
+        window.focus();
+        window.print();
+      }, 250);
+    };
+    window.onafterprint = function() {
+      window.close();
+    };
+  <\/script>
+</body>
+</html>`);
+    printWin.document.close();
   }
 
   function saveState() {
