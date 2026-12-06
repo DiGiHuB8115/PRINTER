@@ -510,7 +510,14 @@
 
     canvas.sheet-canvas {
       max-width: 100%;
-      background: #ffffff !important;
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(45deg, #f1f5f9 25%, transparent 25%),
+        linear-gradient(-45deg, #f1f5f9 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #f1f5f9 75%),
+        linear-gradient(-45deg, transparent 75%, #f1f5f9 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
       box-shadow: 0 12px 40px rgba(0,0,0,0.65);
       border-radius: 4px;
       transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1667,17 +1674,16 @@
     }
   }
 
-  /* FIXED: Guaranteed Pure White Background (#ffffff) - Zero Black Background on PNG/Transparent Images */
+  /* Pure Transparent Canvas (No White or Black Background Fill) + Exact 1mm Margin */
   function drawSinglePage(canvas, pageImages, isExport) {
     const activePaper = papers[0];
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const ctx = canvas.getContext('2d');
 
     canvas.width = activePaper.w;
     canvas.height = activePaper.h;
 
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Clear canvas completely leaving pure transparency
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     const mode = document.getElementById('photoCountMode').value;
     const count = Math.max(1, parseInt(document.getElementById('customPhotoCount').value) || 1);
@@ -1689,7 +1695,7 @@
     if (pageImages.length === 0) {
       if (!isExport) {
         ctx.save();
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const fontSize = Math.floor(Math.min(canvas.width, canvas.height) * 0.26);
@@ -1707,8 +1713,10 @@
       ctx.filter = 'contrast(1.06) saturate(1.08) brightness(1.03)';
     }
 
-    const edge = 14;
-    const gap = 12;
+    // Exact 1mm margin calculated dynamically for the active paper size
+    const { wMm } = getActivePaperMm();
+    const edge = Math.max(1, Math.round(canvas.width / wMm)); // 1mm in canvas pixels
+    const gap = Math.max(4, Math.round((canvas.width / wMm) * 1.5));
 
     const renderSlot = (img, sx, sy, sw, sh) => {
       if (fitToSheet) {
@@ -1782,13 +1790,6 @@
       }
     }
 
-    ctx.restore();
-
-    // Force solid white behind any transparent areas so JPEG/PDF never turns black
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-over';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.restore();
   }
 
@@ -1869,7 +1870,18 @@
       const link = document.createElement('a');
       const suffix = canvases.length > 1 ? `_Page${idx + 1}` : '';
       link.download = `${fileNo}_${papers[0].name}${suffix}.${format}`;
-      link.href = canvas.toDataURL(`image/${format}`, 0.96);
+      if (format === 'jpeg') {
+        const tempC = document.createElement('canvas');
+        tempC.width = canvas.width;
+        tempC.height = canvas.height;
+        const tCtx = tempC.getContext('2d');
+        tCtx.fillStyle = '#ffffff';
+        tCtx.fillRect(0, 0, tempC.width, tempC.height);
+        tCtx.drawImage(canvas, 0, 0);
+        link.href = tempC.toDataURL('image/jpeg', 0.96);
+      } else {
+        link.href = canvas.toDataURL('image/png');
+      }
       link.click();
     });
     renderSheet(false);
@@ -1922,7 +1934,7 @@
     showToast('Exact Size PDF Saved!');
   }
 
-  /* FIXED: Dedicated Clean Print Window - Zero Blank First Page, 100% Exact Paper Size, Pure White BG */
+  /* Clean Transparent Print Window - 0 Blank Pages, 1mm Margin, Exact Active Paper Size */
   function triggerPrint() {
     if (uploadedImages.length === 0) {
       showToast('പ്രിന്റ് ചെയ്യാൻ ഫോട്ടോകളൊന്നും തിരഞ്ഞെടുത്തിട്ടില്ല!', true);
@@ -1979,9 +1991,7 @@
       width: ${wMm}mm;
       margin: 0 !important;
       padding: 0 !important;
-      background: #ffffff !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
+      background: transparent !important;
     }
     .sheet {
       width: ${wMm}mm;
@@ -1989,7 +1999,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #ffffff !important;
+      background: transparent !important;
       overflow: hidden;
       page-break-inside: avoid;
       break-inside: avoid;
@@ -1999,7 +2009,7 @@
       height: 100%;
       object-fit: contain;
       display: block;
-      background: #ffffff !important;
+      background: transparent !important;
     }
   </style>
 </head>
