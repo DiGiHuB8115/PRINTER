@@ -785,21 +785,36 @@
       margin: 12px 0;
     }
 
-    #printRoot, #pdfPrintFrame {
+    /* FIXED: Hidden iframe uses visibility:hidden instead of display:none to prevent Blank Page 1 in Chrome/Edge */
+    #printRoot {
       display: none;
     }
 
-    /* DEDICATED FULL-BLEED FALLBACK PRINT ENGINE: Zero Blank Page 1 & Exact Full-Page Fit */
+    #pdfPrintFrame {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      width: 1px;
+      height: 1px;
+      border: 0;
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    /* FIXED: Exact 100vw / 100vh Print Layout without Sub-Pixel Overflow (Zero Blank Page 1) */
     @media print {
+      @page {
+        margin: 0 !important;
+      }
+
       html, body {
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
-        height: auto !important;
-        min-height: 0 !important;
+        height: 100% !important;
         background: #ffffff !important;
         background-image: none !important;
-        overflow: visible !important;
       }
 
       body > *:not(#printRoot) {
@@ -814,13 +829,18 @@
       }
 
       .print-page-box {
-        display: block !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
         box-sizing: border-box !important;
+        width: 100vw !important;
+        height: 99.6vh !important; /* Prevents sub-pixel overflow onto a blank first page */
         margin: 0 !important;
         padding: 0 !important;
         overflow: hidden !important;
-        page-break-before: auto !important;
-        break-before: auto !important;
+        background: #ffffff !important;
+        page-break-before: avoid !important;
+        break-before: avoid !important;
         page-break-after: always !important;
         break-after: page !important;
         page-break-inside: avoid !important;
@@ -836,7 +856,7 @@
         display: block !important;
         width: 100% !important;
         height: 100% !important;
-        object-fit: fill !important;
+        object-fit: contain !important; /* Matches exact preview aspect ratio without stretching */
         margin: 0 !important;
         padding: 0 !important;
         border: none !important;
@@ -924,7 +944,7 @@
           <span>Clear</span>
         </div>
 
-        <div class="graphic-trigger trigger-print" onclick="triggerPrint()" title="Print via Direct PDF Stream">
+        <div class="graphic-trigger trigger-print" onclick="triggerPrint()" title="Print Exactly as Preview">
           <svg viewBox="0 0 64 64" fill="none">
             <defs>
               <clipPath id="topTrayClip">
@@ -974,7 +994,7 @@
         <div class="export-strip" style="margin-top: 14px;">
           <button class="export-pill green" onclick="downloadImage('png')">⬇ PNG</button>
           <button class="export-pill" onclick="downloadImage('jpeg')">⬇ JPG</button>
-          <button class="export-pill style-pdf" style="background: linear-gradient(135deg, #7c3aed, #5b21b6); box-shadow: 0 6px 18px rgba(124, 58, 237, 0.3);" onclick="triggerPrint()">📄 PDF</button>
+          <button class="export-pill style-pdf" style="background: linear-gradient(135deg, #7c3aed, #5b21b6); box-shadow: 0 6px 18px rgba(124, 58, 237, 0.3);" onclick="downloadPDF()">📄 Save PDF</button>
         </div>
       </div>
 
@@ -1752,6 +1772,7 @@
     }
   }
 
+  /* FIXED: Identical margin (edge = 14) used in both Live Preview and Print Export so dimensions match 1:1 */
   function drawSinglePage(canvas, pageImages, isExport) {
     const activePaper = papers[0];
     const ctx = canvas.getContext('2d');
@@ -1790,7 +1811,7 @@
       ctx.filter = 'contrast(1.06) saturate(1.08) brightness(1.03)';
     }
 
-    const edge = isExport ? 0 : 14;
+    const edge = 14; // Unified edge margin so Preview == Print Output
     const gap = 12;
 
     const renderSlot = (img, sx, sy, sw, sh) => {
@@ -1953,7 +1974,53 @@
     showToast(canvases.length > 1 ? `Downloaded ${canvases.length} Pages (${format.toUpperCase()})!` : `Downloaded ${format.toUpperCase()}!`);
   }
 
-  /* DIRECT IN-MEMORY PDF STREAM TO PRINTER (NO FILE DOWNLOAD) */
+  function buildExactPdfDoc() {
+    if (!window.jspdf || !window.jspdf.jsPDF) return null;
+    const { wMm, hMm } = getActivePaperMm();
+    const mode = document.getElementById('photoCountMode').value;
+    let perPage = Math.max(1, parseInt(document.getElementById('customPhotoCount').value) || 1);
+    if (mode === '1') perPage = 1;
+    if (mode === 'id_card') perPage = 2;
+    if (mode === 'passport_4') perPage = 4;
+    if (mode === 'stamp_12' && perPage === 1) perPage = 12;
+
+    const totalPages = Math.ceil(uploadedImages.length / perPage);
+    const { jsPDF } = window.jspdf;
+    const orientation = wMm > hMm ? 'l' : 'p';
+    const doc = new jsPDF({
+      orientation: orientation,
+      unit: 'mm',
+      format: [wMm, hMm],
+      compress: true
+    });
+
+    for (let p = 0; p < totalPages; p++) {
+      if (p > 0) doc.addPage([wMm, hMm], orientation);
+      const tempCanvas = document.createElement('canvas');
+      const slice = uploadedImages.slice(p * perPage, (p + 1) * perPage);
+      drawSinglePage(tempCanvas, slice, true);
+      const imgData = tempCanvas.toDataURL('image/jpeg', 0.98);
+      doc.addImage(imgData, 'JPEG', 0, 0, wMm, hMm, undefined, 'FAST');
+    }
+    return doc;
+  }
+
+  function downloadPDF() {
+    if (uploadedImages.length === 0) {
+      showToast('PDF സേവ് ചെയ്യാൻ ഫോട്ടോ തിരഞ്ഞെടുക്കുക!', true);
+      return;
+    }
+    const doc = buildExactPdfDoc();
+    if (!doc) {
+      triggerPrint();
+      return;
+    }
+    const fileNo = document.getElementById('fileNoInput').value.trim() || 'DiGiHUB';
+    doc.save(`${fileNo}_${papers[0].name}.pdf`);
+    showToast('Exact Size PDF Saved!');
+  }
+
+  /* FIXED: Zero Blank Page 1 & Exact Scale Print Engine */
   function triggerPrint() {
     if (uploadedImages.length === 0) {
       showToast('പ്രിന്റ് ചെയ്യാൻ ഫോട്ടോകളൊന്നും തിരഞ്ഞെടുത്തിട്ടില്ല!', true);
@@ -1972,32 +2039,14 @@
 
     const totalPages = Math.ceil(uploadedImages.length / perPage);
 
-    // Primary Engine: Generate Exact-Size PDF Blob Stream and Send Directly to Printer
-    if (window.jspdf && window.jspdf.jsPDF) {
+    // Primary: Direct Exact-Millimeter PDF Stream (Guaranteed 0 Blank Pages & 100% Exact Dimensions)
+    const doc = buildExactPdfDoc();
+    if (doc) {
       try {
-        const { jsPDF } = window.jspdf;
-        const orientation = wMm > hMm ? 'l' : 'p';
-        const doc = new jsPDF({
-          orientation: orientation,
-          unit: 'mm',
-          format: [wMm, hMm],
-          compress: true
-        });
-
-        for (let p = 0; p < totalPages; p++) {
-          if (p > 0) doc.addPage([wMm, hMm], orientation);
-          const tempCanvas = document.createElement('canvas');
-          const slice = uploadedImages.slice(p * perPage, (p + 1) * perPage);
-          drawSinglePage(tempCanvas, slice, true);
-          const imgData = tempCanvas.toDataURL('image/jpeg', 0.98);
-          doc.addImage(imgData, 'JPEG', 0, 0, wMm, hMm, undefined, 'FAST');
-        }
-
         if (activePdfBlobUrl) {
           URL.revokeObjectURL(activePdfBlobUrl);
           activePdfBlobUrl = null;
         }
-
         const pdfBlob = doc.output('blob');
         activePdfBlobUrl = URL.createObjectURL(pdfBlob);
 
@@ -2005,9 +2054,9 @@
         if (isMobile) {
           const pdfWin = window.open(activePdfBlobUrl, '_blank');
           if (!pdfWin) {
-            fallbackDomPrint(wMm, hMm, perPage, totalPages);
+            fallbackDomPrint(perPage, totalPages);
           } else {
-            showToast('PDF Print Stream Ready!');
+            showToast('PDF Print Ready!');
           }
           return;
         }
@@ -2019,25 +2068,26 @@
               frame.contentWindow.focus();
               frame.contentWindow.onafterprint = () => {
                 clearPhotos();
-                showToast('PDF Printed & Sheet Cleared!');
+                showToast('Printed Successfully!');
               };
               frame.contentWindow.print();
             } catch (err) {
-              fallbackDomPrint(wMm, hMm, perPage, totalPages);
+              fallbackDomPrint(perPage, totalPages);
             }
-          }, 250);
+          }, 300);
         };
         frame.src = activePdfBlobUrl;
         return;
       } catch (e) {
-        // Proceed to dedicated full-bleed fallback if PDF stream is blocked
+        // Fallback to DOM print if blocked
       }
     }
 
-    fallbackDomPrint(wMm, hMm, perPage, totalPages);
+    fallbackDomPrint(perPage, totalPages);
   }
 
-  function fallbackDomPrint(wMm, hMm, perPage, totalPages) {
+  /* FIXED: Fallback DOM Print without Sub-Pixel Overflow (Prevents Blank Page 1) */
+  function fallbackDomPrint(perPage, totalPages) {
     const printRoot = document.getElementById('printRoot');
     printRoot.innerHTML = '';
     let loadedCount = 0;
@@ -2059,14 +2109,12 @@
 
       const pageBox = document.createElement('div');
       pageBox.className = 'print-page-box';
-      pageBox.style.width = `${wMm}mm`;
-      pageBox.style.height = `${hMm}mm`;
 
       const img = document.createElement('img');
       img.onload = () => {
         loadedCount++;
         if (loadedCount === totalPages) {
-          setTimeout(executePrint, 120);
+          setTimeout(executePrint, 150);
         }
       };
       img.src = tempCanvas.toDataURL('image/png', 1.0);
